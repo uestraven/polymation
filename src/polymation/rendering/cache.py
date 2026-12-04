@@ -111,6 +111,21 @@ class CacheStatistics:
         """Scenes not found in cache."""
         return len(self.misses)
 
+    @property
+    def rebuilt_count(self) -> int:
+        """Scenes re-rendered during this run.
+
+        A property as well as a key in :meth:`to_dict`, because it was only the
+        latter and a benchmark read it with ``getattr`` — getting the default
+        zero for every render and reporting a working cache as broken.
+        """
+        return len(self.rebuilt)
+
+    @property
+    def corrupt_count(self) -> int:
+        """Cache entries discarded because they failed validation."""
+        return len(self.corrupt)
+
     def to_dict(self) -> dict[str, Any]:
         """JSON-serialisable form."""
         return {
@@ -120,7 +135,8 @@ class CacheStatistics:
             "corrupt_discarded": list(self.corrupt),
             "hit_count": self.hit_count,
             "miss_count": self.miss_count,
-            "rebuilt_count": len(self.rebuilt),
+            "rebuilt_count": self.rebuilt_count,
+            "corrupt_count": self.corrupt_count,
         }
 
 

@@ -934,3 +934,80 @@ def brand_templates(
         finding.severity is Severity.ERROR for result in results for finding in result.findings
     )
     raise typer.Exit(int(ExitCode.VALIDATION_FAILED if failed else ExitCode.OK))
+
+
+@brand_app.command("showcase")
+def brand_showcase(
+    recreate: Annotated[
+        bool, typer.Option("--recreate", help="Delete and rebuild the existing showcase.")
+    ] = False,
+    channel: Annotated[str, typer.Option("--channel", help="Channel identifier.")] = (
+        DEFAULT_CHANNEL_ID
+    ),
+    workspace: WorkspaceOption = None,
+    as_json: JsonOption = False,
+) -> None:
+    """Build the ~76-second brand visual showcase from original assets.
+
+    Render it with ``polymation render brand-visual-showcase --preview|--final``.
+    It is a technical and artistic specimen, not an episode.
+    """
+    from polymation.rendering.brand_film import (
+        SCENES,
+        build_brand_film,
+        total_seconds,
+    )
+
+    resolved = _resolve_workspace(workspace)
+    channel_config = load_channel_config(resolved, channel)
+    build = build_brand_film(resolved, channel_config, recreate=recreate)
+
+    timeline = build.bundle.timeline
+    if timeline is None:  # pragma: no cover - build always writes one
+        raise RenderError("the showcase build produced no timeline")
+
+    if as_json:
+        _echo_json(
+            {
+                "project_id": build.bundle.project_id,
+                "root": str(build.bundle.root),
+                "recreated": build.recreated,
+                "scenes": [
+                    {"scene_id": scene_id, "demonstrates": demonstrates, "frames": frames}
+                    for scene_id, demonstrates, frames in SCENES
+                ],
+                "total_frames": timeline.total_frames,
+                "duration_seconds": timeline.duration_seconds,
+                "overlay_count": timeline.overlay_count,
+                "generated_assets": [str(path) for path in build.generated_assets],
+                "burn_in_captions": timeline.captions.burn_in,
+            }
+        )
+        return
+
+    typer.secho(
+        f"Built brand visual showcase {build.bundle.project_id}",
+        fg=typer.colors.GREEN,
+        bold=True,
+    )
+    typer.echo(f"  Location:  {build.bundle.root}")
+    typer.echo(
+        f"  Timeline:  {len(timeline.scenes)} scene(s), {timeline.shot_count} shot(s), "
+        f"{timeline.overlay_count} overlay(s)"
+    )
+    typer.echo(
+        f"  Duration:  {timeline.total_frames} frames = "
+        f"{timeline.duration_seconds:.3f}s at {timeline.fps} fps"
+    )
+    typer.echo(f"  Assets:    {len(build.generated_assets)} generated")
+    typer.echo(f"  Captions:  burned in = {timeline.captions.burn_in}")
+    typer.echo("")
+    for scene_id, demonstrates, frames in SCENES:
+        typer.echo(f"    {scene_id}  {demonstrates:<22} {frames:>4} frames")
+    typer.echo("")
+    typer.secho(
+        f"  {total_seconds():.1f}s technical and artistic specimen. Not an episode: "
+        f"audio is a synthetic tone, copy is representative, and the palette and "
+        f"wordmark remain provisional and unapproved.",
+        fg=typer.colors.YELLOW,
+    )

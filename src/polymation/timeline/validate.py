@@ -380,6 +380,33 @@ def _check_overlay_glyphs(overlay: Overlay, report: ValidationReport, location: 
     )
 
 
+#: A rule must extend at least this fraction of the frame along its long axis,
+#: and be at least this many pixels on its short axis, to count as deliberate.
+MIN_RULE_LENGTH_FRACTION = 0.015
+MIN_RULE_THICKNESS_PX = 2
+
+
+def _is_rule(width_fraction: float, height_fraction: float, profile: RenderProfile) -> bool:
+    """Whether a small overlay is a deliberate hairline rule, not a mistake.
+
+    The area test alone produces false positives for exactly the decorative
+    elements the brand uses most: a timeline tick 4px wide and 24px tall is
+    0.004% of the frame by area and perfectly visible on screen. Judging by
+    area only, every divider, tick and accent edge in the template layer looks
+    like an authoring error.
+
+    A rule is long on one axis and thin on the other, and still has to be at
+    least a couple of pixels thick at the render profile — so a genuinely
+    sub-pixel overlay is still reported.
+    """
+    width_px = width_fraction * profile.width
+    height_px = height_fraction * profile.height
+
+    vertical = height_fraction >= MIN_RULE_LENGTH_FRACTION and width_px >= MIN_RULE_THICKNESS_PX
+    horizontal = width_fraction >= MIN_RULE_LENGTH_FRACTION and height_px >= MIN_RULE_THICKNESS_PX
+    return vertical or horizontal
+
+
 def _check_overlay_placement(
     timeline: CompositionTimeline,
     overlay_id: str,
@@ -393,7 +420,9 @@ def _check_overlay_placement(
 
     if width_fraction is not None and height_fraction is not None:
         area = width_fraction * height_fraction
-        if area < MIN_SENSIBLE_OVERLAY_FRACTION:
+        if area < MIN_SENSIBLE_OVERLAY_FRACTION and not _is_rule(
+            width_fraction, height_fraction, profile
+        ):
             report.warning(
                 "overlay_vanishingly_small",
                 f"Overlay {overlay_id!r} covers {area * 100:.3f}% of the frame and will "
@@ -403,21 +432,30 @@ def _check_overlay_placement(
 
     inset_px_x = int(timeline.safe_area_inset * profile.width)
     inset_px_y = int(timeline.safe_area_inset * profile.height)
-    offset_x = getattr(overlay, "offset_x_px", 0)
-    offset_y = getattr(overlay, "offset_y_px", 0)
+
+    # Offsets are authored against the timeline's own geometry and scaled by
+    # the renderer, so they must be scaled here too before being compared with
+    # this profile's safe area. Comparing the raw value warned about every
+    # wide offset at the preview profile and about none of them at final —
+    # the same timeline, two different answers, neither of them the renderer's.
+    scale = profile.width / timeline.width if timeline.width else 1.0
+    offset_x = round(getattr(overlay, "offset_x_px", 0) * scale)
+    offset_y = round(getattr(overlay, "offset_y_px", 0) * scale)
 
     if abs(offset_x) > profile.width // 2 - inset_px_x:
         report.warning(
             "overlay_outside_safe_area",
-            f"Overlay {overlay_id!r} has a horizontal offset of {offset_x}px, which can "
-            f"push it outside the {timeline.safe_area_inset:.0%} safe area.",
+            f"Overlay {overlay_id!r} has a horizontal offset of {offset_x}px at "
+            f"{profile.width}x{profile.height}, which can push it outside the "
+            f"{timeline.safe_area_inset:.0%} safe area.",
             location="timeline.json",
         )
     if abs(offset_y) > profile.height // 2 - inset_px_y:
         report.warning(
             "overlay_outside_safe_area",
-            f"Overlay {overlay_id!r} has a vertical offset of {offset_y}px, which can "
-            f"push it outside the {timeline.safe_area_inset:.0%} safe area.",
+            f"Overlay {overlay_id!r} has a vertical offset of {offset_y}px at "
+            f"{profile.width}x{profile.height}, which can push it outside the "
+            f"{timeline.safe_area_inset:.0%} safe area.",
             location="timeline.json",
         )
 

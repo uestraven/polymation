@@ -36,6 +36,7 @@ from polymation.branding.legibility import (
 from polymation.branding.surfaces import (
     TEXT_BEARING,
     Surface,
+    is_decorative_only,
     pairing_permitted,
     scheme_for,
 )
@@ -993,18 +994,29 @@ def _accent_against(panel: str, brand: ChannelBrand) -> str:
     """The best-contrasting *accent* colour for a panel.
 
     Excludes the single best colour, which templates use for primary text, so
-    accent and body text are visibly different while both stay legible. Falls
-    back to the primary choice if nothing else clears the floor.
+    accent and body text are visibly different while both stay comfortable.
+    Also excludes the decorative-only colours, which may not carry text at all.
+
+    Falls back to the primary choice when nothing else qualifies. On parchment
+    that is what happens — amber measures 1.75:1 and vermilion is decorative —
+    so a light card differentiates its supporting text by *size* instead of
+    colour, which the type scale already does. Reaching for a colour that
+    nearly works would be the wrong trade.
     """
     primary, _ = best_text_colour_for(panel, brand)
     candidates: list[tuple[str, ContrastCheck]] = []
 
     for name in sorted(type(brand.palette).model_fields):
         spec = f"palette:{name}"
-        if spec == primary or not pairing_permitted(spec, panel):
+        # Skip the primary (so accent and body text differ), anything barred by
+        # role, and the decorative-only colours. The last exclusion is the point
+        # of this function existing after M0.3.1: picking purely by measurement
+        # chose vermilion for a quotation's attribution on parchment at 3.79:1 —
+        # under target, and the accent doing a text colour's job again.
+        if spec == primary or is_decorative_only(spec) or not pairing_permitted(spec, panel):
             continue
         check = check_contrast(spec, panel, brand)
-        if check.legible:
+        if check.comfortable:
             candidates.append((spec, check))
 
     if not candidates:
@@ -1318,6 +1330,11 @@ TIMELINE_AXIS_OFFSET = 0.02
 TIMELINE_RULE_FRACTION = 0.004
 TIMELINE_TICK_FRACTION = 0.022
 
+#: Tick width as a fraction of frame width. Not half the rule thickness, which
+#: came out at 1.9px at the preview profile — thin enough that the renderer's
+#: own "effectively invisible" guard was right to object.
+TIMELINE_TICK_WIDTH_FRACTION = 0.003
+
 #: Minimum clear space between two adjacent labels, as a fraction of frame
 #: width. Below this they read as one block rather than two events.
 TIMELINE_MIN_LABEL_GAP = 0.012
@@ -1463,7 +1480,7 @@ def historical_timeline(
                 anchor=Anchor.MIDDLE_CENTER,
                 offset_x_px=offset_x,
                 offset_y_px=axis_y,
-                width_fraction=TIMELINE_RULE_FRACTION / 2,
+                width_fraction=TIMELINE_TICK_WIDTH_FRACTION,
                 height_fraction=TIMELINE_TICK_FRACTION,
                 fill_color=accent,
                 opacity=1.0,

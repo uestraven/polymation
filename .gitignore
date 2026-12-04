@@ -56,7 +56,12 @@ pytest-report.xml
 
 # CI artefacts
 benchmark.json
+showcase-benchmark.json
 warm.json
 brand-cards/
 brand-fonts.json
 brand-contrast.json
+
+# Review packages are regenerated artefacts, not sources
+review/
+brand-cards-m03/
