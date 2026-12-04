@@ -20,6 +20,7 @@ import typer
 
 from polymation import __version__
 from polymation.cli_render import (
+    brand_app,
     cache_app,
     inspect_command,
     reference_app,
@@ -73,6 +74,7 @@ app.add_typer(demo_app, name="demo")
 app.add_typer(timeline_app, name="timeline")
 app.add_typer(cache_app, name="cache")
 app.add_typer(reference_app, name="reference")
+app.add_typer(brand_app, name="brand")
 app.command("render")(render_command)
 app.command("inspect")(inspect_command)
 

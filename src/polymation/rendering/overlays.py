@@ -23,6 +23,7 @@ from polymation.schemas.timeline import (
     CompositionTimeline,
     Overlay,
     OverlayKind,
+    TextStyle,
 )
 
 #: Default size, as a fraction of the frame, for each text overlay kind. Used
@@ -105,6 +106,26 @@ def _anchor_position(
     return horizontal, vertical
 
 
+def scale_style(style: TextStyle, scale: float) -> TextStyle:
+    """Scale a style's pixel dimensions by ``scale``.
+
+    Overlay *offsets* were already scaled between profiles, but font size,
+    padding and line spacing were not — so a timeline authored at 1920 rendered
+    at 960 produced text occupying over three times its intended share of the
+    frame, and preview was not the faithful stand-in for final that it is
+    supposed to be. Every pixel quantity in a style scales together.
+    """
+    if scale == 1.0:
+        return style
+    return style.model_copy(
+        update={
+            "font_size_px": max(8, round(style.font_size_px * scale)),
+            "padding_px": max(0, round(style.padding_px * scale)),
+            "line_spacing_px": max(0, round(style.line_spacing_px * scale)),
+        }
+    )
+
+
 def render_overlay(
     overlay: Overlay,
     timeline: CompositionTimeline,
@@ -130,6 +151,10 @@ def render_overlay(
         RenderError: if an image overlay's asset is not available.
     """
     destination = work_dir / f"overlay-{overlay.overlay_id}.png"
+
+    # A timeline authored at one resolution may render at another of the same
+    # aspect ratio (preview vs final). Everything measured in pixels scales.
+    scale = profile.width / timeline.width if timeline.width else 1.0
 
     if overlay.kind is OverlayKind.IMAGE:
         if overlay.image_asset_id is None:  # pragma: no cover - schema guarantees
@@ -171,7 +196,7 @@ def render_overlay(
 
         image = render_text_image(
             overlay.text,
-            style,
+            scale_style(style, scale),
             frame_width=profile.width,
             frame_height=profile.height,
             destination=destination,
@@ -191,9 +216,6 @@ def render_overlay(
         inset_y=inset_y,
     )
 
-    # Scale the authored offset if the timeline was written for a different
-    # resolution at the same aspect ratio (preview vs final).
-    scale = profile.width / timeline.width if timeline.width else 1.0
     x_position = base_x + round(overlay.offset_x_px * scale)
     y_position = base_y + round(overlay.offset_y_px * scale)
 

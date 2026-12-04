@@ -1,10 +1,21 @@
 # Project plan
 
-**Only M0.1 is authorized.** Every milestone from M0.2 onward is *planned* and
+**Authorized through M0.3.** M0.1 and M0.2 are complete and reviewed; M0.3 is
+authorized and in progress. Every milestone from M0.4 onward is *planned* and
 subject to revision: scope, ordering and technology choices may all change once
-the preceding milestone is reviewed. Nothing below M0.1 should be treated as a
-commitment, and no agent may begin a later milestone without explicit
+the preceding milestone is reviewed. Nothing from M0.4 down should be treated as
+a commitment, and no agent may begin a later milestone without explicit
 authorization from the project owner.
+
+Status at a glance:
+
+| Milestone | State |
+|---|---|
+| M0.1 — Foundation and Pilot Workspace | **complete** |
+| M0.2 — Core Video Composition and Rendering | **complete** |
+| M0.3 — Branding and Visual Templates | **authorized, in progress** |
+| M0.4 — Pilot Production and Creative Validation | planned |
+| M1–M8 | planned, subject to revision |
 
 ---
 
@@ -24,7 +35,7 @@ rendering engine. See `docs/DEVELOPMENT_STATUS.md`.
 
 ---
 
-## M0.2 — Core Video Composition and Rendering — **current**
+## M0.2 — Core Video Composition and Rendering — **complete**
 
 Turn the proof of concept into a usable renderer.
 
@@ -49,7 +60,7 @@ cache isolation), retiming, and motion on video sources. See
 
 ---
 
-## M0.3 — Branding and Visual Templates — *planned*
+## M0.3 — Branding and Visual Templates — **current**
 
 Production-quality visual language driven by configuration.
 
@@ -58,8 +69,10 @@ quote, comparison and end cards; typography system with a resolved font
 dependency (acquire properly licensed brand fonts, or choose families that are
 reliably available); safe-area and legibility rules; caption styling.
 
-Blocked on a decision the owner must make: the final brand palette, wordmark and
-typefaces. Current values in `channels/polymation/` are provisional.
+Authorized 2026-12-04. The owner decisions this milestone turns on — the final
+palette, wordmark and typefaces — are recorded as they are made; values in
+`channels/polymation/` remain provisional until then, and the tooling continues
+to say so rather than implying brand fidelity.
 
 ---
 

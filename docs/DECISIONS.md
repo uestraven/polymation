@@ -542,3 +542,106 @@ and final assembly. With the cache, warm assembly is 0.1 s and a warm render is
 reference fixture at final quality), and a hit is a file copy to the
 destination. Both caches are reported separately by `cache status`. Superseded
 entries are not garbage-collected.
+
+---
+
+## D-020 — The brand fonts are vendored in-repo under the SIL OFL
+
+**Date:** 2026-12-04 · **Status:** accepted (M0.3) · **Amends:** CLAUDE.md §6
+
+**Decision.** Space Grotesk, IBM Plex Serif and Silkscreen are committed to the
+repository under `src/polymation/branding/fonts/`, each family alongside its own
+`OFL.txt`. CLAUDE.md §6, which previously forbade adding *any* font to the
+repository, is amended to permit fonts under a license that explicitly allows
+redistribution, and to keep forbidding everything else.
+
+**Rationale.** M0.1 and M0.2 both shipped with the same permanent caveat: every
+rendered glyph was a DejaVu substitute, and the tooling had to say "NOT the
+brand font" on every render. That is the gap M0.3 exists to close, and it cannot
+be closed by a font that is not present.
+
+All three families are licensed SIL OFL 1.1, which permits redistribution
+including in bundled form. They are also small — 577 KB for all three, against
+9.4 MB for a single CJK face — so vendoring costs almost nothing.
+
+Vendoring rather than installing matters more than it first appears, because
+**font file checksums are part of the scene cache key** (D-020 interacts with
+the M0.2 cache design). A host-install strategy means two machines with the
+same family name but different font files produce different pixels and
+different cache keys, and CI would need an install step whose version could
+drift from the developer's. In-package vendoring makes the font a dependency
+that travels with the code, so a render is reproducible by construction.
+
+They live *inside* the package rather than at the repository root so an
+installed wheel carries them. A root-level `assets/` directory would be lost by
+`pip install`, which would silently reintroduce the substitution the milestone
+set out to remove — the worst possible failure mode, because it degrades quietly.
+
+**Alternatives considered.**
+- *Install on the host via a documented script.* Keeps §6 untouched, but makes
+  renders depend on whether someone ran the script, and splits the font version
+  between developer and CI. Rejected on reproducibility.
+- *Rebrand onto pre-installed families (DejaVu, Liberation).* Zero install, zero
+  licensing question — but the brand becomes "whatever ships with Linux" rather
+  than a design choice, which is the opposite of what a branding milestone is
+  for.
+- *Keep the typography parameterised and defer the font entirely.* Lowest
+  commitment, and leaves the templates unjudgeable: a card cannot be reviewed
+  for brand fidelity when it is not rendered in the brand.
+
+**Consequences.** `uses_only_brand_fonts()` now returns true for this channel,
+so a render may honestly claim brand typography — the first time that has been
+possible. `audit_vendored_fonts()` is checked by a test, so a family added
+without its license is a test failure rather than a licensing defect found later.
+
+Two limits remain. **CJK is still uncovered**: Noto Sans JP is OFL too, but at
+9.4 MB per face it is an install step rather than a vendored one, so Japanese
+text still renders as tofu. And the OFL's reserved-font-name clause means these
+files must not be modified and redistributed under the same names, which is not
+a constraint this project has reason to hit but is worth recording.
+
+The palette and wordmark remain provisional; only the typography dependency is
+resolved.
+
+---
+
+## D-021 — Typography is specified in frame-relative units
+
+**Date:** 2026-12-04 · **Status:** accepted (M0.3)
+
+**Decision.** The type scale defines each role's size as a *fraction of frame
+height*, and the renderer scales every pixel quantity in a `TextStyle` —
+`font_size_px`, `padding_px`, `line_spacing_px` — by the ratio between the
+render profile and the timeline's authoring resolution.
+
+**Rationale.** This was a latent M0.2 bug, found by measuring rather than by
+reading. M0.2 scaled overlay *offsets* between profiles but not font sizes, so
+a timeline authored at 1920x1080 and rendered at 960x540 produced text occupying
+**44.8% of frame height where it should have occupied 13.1%** — over three times
+its intended size, wrapping differently as a result.
+
+It went unnoticed because conformance checking covers resolution, frame rate and
+codecs, not typography, and because the M0.2 report only ever examined final
+frames. The claim in M0.2's documentation that offsets scale "which is what
+makes preview a faithful stand-in for final" was too broad: offsets scaled, type
+did not. Preview was not faithful.
+
+A relative scale also makes the type system expressible as design intent — "a
+caption is 3.15% of frame height" — rather than as a pixel number that is only
+correct at one resolution.
+
+**Alternatives considered.**
+- *Keep absolute pixels and require a timeline per profile.* Doubles the
+  authoring work and guarantees the two drift apart.
+- *Scale only `font_size_px`.* Leaves padding and line spacing absolute, so a
+  text box's proportions change with resolution even when the glyphs do not.
+
+**Consequences.** `TextStyle` still carries pixel values, because that is what
+the renderer needs and what a hand-edited timeline can express; templates
+compute them from the scale against the timeline's authoring height. A template
+must therefore be given the *authoring* height, not the render profile's —
+passing the profile's would double-scale, which is why the parameter is named
+`authoring_height` and documented.
+
+Regression coverage asserts a text block occupies the same fraction of the frame
+in both profiles.

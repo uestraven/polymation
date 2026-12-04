@@ -65,6 +65,21 @@ a style question.
   means an operator ships a stale video.
 - **No distortion.** Never emit an unconstrained `scale=W:H`; every fit path
   uses `force_original_aspect_ratio`.
+- **Typography is frame-relative.** Specify sizes as a fraction of frame height
+  in the type scale, never a bare pixel count at the call site. Every pixel
+  quantity in a style scales together — size, padding, line spacing — or preview
+  stops being a faithful stand-in for final (D-021).
+- **Templates receive the *authoring* height, not the render profile's.**
+  Passing the profile's double-scales, because the renderer scales again.
+- **Measure text before stacking it.** A title that wraps to two lines is twice
+  as tall as the scale implies, and a gap sized for one line draws the subtitle
+  through it. Both layout defects found in M0.3 passed every programmatic check
+  and were obvious on sight.
+- **Choose text colours against the surface they sit on**, via
+  `best_text_colour_for`, and measure contrast against the *blend* when a panel
+  is translucent. A hardcoded colour that works on one panel fails on another.
+- **Render it and look at it.** A template layer reporting "7 overlays, 0
+  errors" has not been reviewed. Use `polymation brand templates --output DIR`.
 
 ## 3. Code quality
 
@@ -121,7 +136,18 @@ evidence that a stage was approved.
 
 - **Never add copyrighted third-party material to this repository**, including
   game footage or screenshots, anime footage or stills, commercial music, and
-  downloaded artwork, fonts or stock media.
+  downloaded artwork or stock media.
+- **One recorded exception: fonts under a license that explicitly permits
+  redistribution.** The three brand families are committed under
+  `src/polymation/branding/fonts/`, each with its own `OFL.txt`, because SIL OFL
+  1.1 permits exactly this and because font checksums are part of the render
+  cache key — installing on the host instead would make renders depend on which
+  machine produced them (D-020). The exception is narrow and does not
+  generalise: the license must permit redistribution in writing and its text
+  must be committed beside the files; `audit_vendored_fonts()` must list the
+  family, so a face added without its license fails a test rather than shipping;
+  and it covers **fonts only** — a permissively licensed image or audio file is
+  still out, because we generate those.
 - Fixtures are generated from code in `src/polymation/rendering/fixtures.py`.
   If a demonstration needs a new asset, generate it.
 - A rights *basis* is a claim about provenance, never permission. Code must not

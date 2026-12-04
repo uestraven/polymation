@@ -19,8 +19,16 @@ from PIL import Image, ImageDraw, ImageFont
 
 from polymation.config.channel import ChannelBrand
 
-#: Directories searched for installed TrueType/OpenType fonts.
+#: The vendored brand fonts, searched first so a render uses the brand faces
+#: wherever the package is installed — not only on a machine that happens to
+#: have them installed system-wide. Computed rather than imported from
+#: `polymation.branding.typography`, which imports this module (cycle).
+VENDORED_FONT_ROOT = Path(__file__).parent.parent / "branding" / "fonts"
+
+#: Directories searched for installed TrueType/OpenType fonts, in priority
+#: order.
 FONT_SEARCH_DIRECTORIES: tuple[Path, ...] = (
+    VENDORED_FONT_ROOT,
     Path("/usr/share/fonts"),
     Path("/usr/local/share/fonts"),
     Path("/usr/share/fonts/truetype"),

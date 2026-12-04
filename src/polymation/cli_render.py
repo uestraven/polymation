@@ -35,11 +35,16 @@ from polymation.rendering.reference import (
     marker_times,
 )
 from polymation.timeline.compile import compile_timeline
+from polymation.validation.findings import Severity
 
 timeline_app = typer.Typer(
     help="Compile and validate the composition timeline.", no_args_is_help=True
 )
 cache_app = typer.Typer(help="Inspect and clear render caches.", no_args_is_help=True)
+brand_app = typer.Typer(
+    help="Inspect brand typography, palette contrast and templates.",
+    no_args_is_help=True,
+)
 reference_app = typer.Typer(
     help="Build and render the engineering reference fixture.", no_args_is_help=True
 )
@@ -696,3 +701,228 @@ def reference_build(
     )
     typer.echo("")
     typer.echo(f"  Next: polymation render {REFERENCE_PROJECT_ID} --preview")
+
+
+# --- brand diagnostics ---------------------------------------------------------
+
+
+@brand_app.command("fonts")
+def brand_fonts(
+    channel: Annotated[str, typer.Option("--channel", help="Channel identifier.")] = (
+        DEFAULT_CHANNEL_ID
+    ),
+    workspace: WorkspaceOption = None,
+    as_json: JsonOption = False,
+) -> None:
+    """Report which font file backs each brand family and weight."""
+    from polymation.branding.typography import (
+        audit_vendored_fonts,
+        brand_font_report,
+        uses_only_brand_fonts,
+    )
+
+    resolved = _resolve_workspace(workspace)
+    channel_config = load_channel_config(resolved, channel)
+    faces = brand_font_report(channel_config.brand)
+    audit = audit_vendored_fonts()
+    authentic = uses_only_brand_fonts(channel_config.brand)
+
+    if as_json:
+        _echo_json(
+            {
+                "channel_id": channel_config.channel_id,
+                "brand_provisional": channel_config.is_provisional,
+                "typography_resolved": authentic,
+                "vendored_audit": audit.to_dict(),
+                "faces": [face.to_dict() for face in faces],
+            }
+        )
+        raise typer.Exit(int(ExitCode.OK if audit.ok else ExitCode.VALIDATION_FAILED))
+
+    typer.secho(f"Brand typography — {channel_config.channel_id}", bold=True)
+    for face in faces:
+        colour = typer.colors.GREEN if not face.is_fallback else typer.colors.YELLOW
+        typer.secho(f"  {face.description}", fg=colour)
+
+    typer.echo("")
+    if authentic:
+        typer.secho(
+            "  Every role resolves to a real brand face; renders represent brand typography.",
+            fg=typer.colors.GREEN,
+        )
+    else:
+        typer.secho(
+            "  Some roles fall back to a substitute, so renders do NOT represent brand typography.",
+            fg=typer.colors.YELLOW,
+        )
+
+    if not audit.ok:
+        typer.echo("")
+        typer.secho("  Vendored font set is incomplete:", fg=typer.colors.RED)
+        for item in audit.missing_files:
+            typer.secho(f"    missing file: {item}", fg=typer.colors.RED)
+        for item in audit.missing_licenses:
+            typer.secho(f"    missing license: {item}", fg=typer.colors.RED)
+
+    if channel_config.is_provisional:
+        typer.echo("")
+        typer.secho(
+            "  Palette and wordmark remain provisional, not approved artwork.",
+            fg=typer.colors.YELLOW,
+        )
+
+    raise typer.Exit(int(ExitCode.OK if audit.ok else ExitCode.VALIDATION_FAILED))
+
+
+@brand_app.command("contrast")
+def brand_contrast(
+    channel: Annotated[str, typer.Option("--channel", help="Channel identifier.")] = (
+        DEFAULT_CHANNEL_ID
+    ),
+    workspace: WorkspaceOption = None,
+    as_json: JsonOption = False,
+) -> None:
+    """Report the contrast ratio of every palette pair.
+
+    Exits 3 if any pair a template could pick is below the legibility floor.
+    """
+    from polymation.branding.legibility import (
+        MIN_CONTRAST_RATIO,
+        TARGET_CONTRAST_RATIO,
+        best_text_colour_for,
+        check_contrast,
+    )
+
+    resolved = _resolve_workspace(workspace)
+    channel_config = load_channel_config(resolved, channel)
+    brand = channel_config.brand
+    names = sorted(type(brand.palette).model_fields)
+
+    pairs: list[dict[str, Any]] = []
+    for background in names:
+        for foreground in names:
+            if foreground == background:
+                continue
+            check = check_contrast(f"palette:{foreground}", f"palette:{background}", brand)
+            measured = check.to_dict()
+            pairs.append(
+                {
+                    # Palette names first; the measurement's own hex values are
+                    # kept under distinct keys so neither overwrites the other.
+                    "foreground": foreground,
+                    "background": background,
+                    "foreground_hex": measured["foreground"],
+                    "background_hex": measured["background"],
+                    "ratio": measured["ratio"],
+                    "legible": measured["legible"],
+                    "comfortable": measured["comfortable"],
+                }
+            )
+
+    recommended = {
+        background: {
+            "text": best_text_colour_for(f"palette:{background}", brand)[0],
+            "ratio": round(best_text_colour_for(f"palette:{background}", brand)[1].ratio, 2),
+        }
+        for background in names
+    }
+
+    if as_json:
+        _echo_json(
+            {
+                "channel_id": channel_config.channel_id,
+                "floor": MIN_CONTRAST_RATIO,
+                "target": TARGET_CONTRAST_RATIO,
+                "pairs": pairs,
+                "recommended_text_per_background": recommended,
+            }
+        )
+        return
+
+    typer.secho(f"Palette contrast — {channel_config.channel_id}", bold=True)
+    typer.echo(
+        f"  floor {MIN_CONTRAST_RATIO:.1f}:1 (error below), "
+        f"target {TARGET_CONTRAST_RATIO:.1f}:1 (warning below)"
+    )
+    typer.echo("")
+    for pair in pairs:
+        ratio = pair["ratio"]
+        if not pair["legible"]:
+            colour, mark = typer.colors.RED, "FAIL"
+        elif not pair["comfortable"]:
+            colour, mark = typer.colors.YELLOW, "warn"
+        else:
+            colour, mark = typer.colors.GREEN, "ok  "
+        typer.secho(
+            f"  [{mark}] {pair['foreground']:>18} on {pair['background']:<18} {ratio:5.2f}:1",
+            fg=colour,
+        )
+
+    typer.echo("")
+    typer.secho("  Recommended text colour per background:", bold=True)
+    for background, choice in recommended.items():
+        typer.echo(f"    {background:<18} -> {choice['text']:<26} {choice['ratio']:5.2f}:1")
+
+
+@brand_app.command("templates")
+def brand_templates(
+    output: Annotated[
+        Path | None,
+        typer.Option("--output", help="Write a PNG per card here.", show_default=False),
+    ] = None,
+    channel: Annotated[str, typer.Option("--channel", help="Channel identifier.")] = (
+        DEFAULT_CHANNEL_ID
+    ),
+    workspace: WorkspaceOption = None,
+    as_json: JsonOption = False,
+) -> None:
+    """Build every card template with sample content and report its findings.
+
+    With ``--output``, also renders each card to a PNG so the brand can be
+    judged by eye rather than by description.
+    """
+    from polymation.branding.showcase import SAMPLE_CONTENT, build_showcase, render_showcase
+
+    resolved = _resolve_workspace(workspace)
+    channel_config = load_channel_config(resolved, channel)
+    results = build_showcase(channel_config.brand)
+
+    written: list[Path] = []
+    if output is not None:
+        written = render_showcase(channel_config.brand, results, output)
+
+    if as_json:
+        _echo_json(
+            {
+                "channel_id": channel_config.channel_id,
+                "sample_content": SAMPLE_CONTENT,
+                "templates": [result.to_dict() for result in results],
+                "rendered": [str(path) for path in written],
+            }
+        )
+    else:
+        typer.secho(f"Brand templates — {channel_config.channel_id}", bold=True)
+        for result in results:
+            errors = [f for f in result.findings if f.severity is Severity.ERROR]
+            warnings = [f for f in result.findings if f.severity is Severity.WARNING]
+            colour = typer.colors.RED if errors else typer.colors.GREEN
+            typer.secho(
+                f"  {result.template.value:<14} {len(result.overlays):>2} overlay(s)  "
+                f"{len(errors)} error(s)  {len(warnings)} warning(s)",
+                fg=colour,
+            )
+            for finding in errors + warnings:
+                typer.secho(
+                    f"      {finding.severity.value:<7} [{finding.code}] {finding.message}",
+                    fg=typer.colors.RED
+                    if finding.severity is Severity.ERROR
+                    else typer.colors.YELLOW,
+                )
+        if written:
+            typer.echo("")
+            typer.echo(f"  Rendered {len(written)} card(s) to {output}")
+
+    failed = any(
+        finding.severity is Severity.ERROR for result in results for finding in result.findings
+    )
+    raise typer.Exit(int(ExitCode.VALIDATION_FAILED if failed else ExitCode.OK))
