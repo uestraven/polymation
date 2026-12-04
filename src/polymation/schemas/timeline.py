@@ -44,7 +44,7 @@ def validate_color_spec(value: str) -> str:
         return value
     raise ValueError(
         f"colour {value!r} must be '#RRGGBB' or 'palette:<name>' "
-        f"(for example '#191D38' or 'palette:deep_indigo')"
+        f"(for example '#14112B' or 'palette:midnight_black')"
     )
 
 
@@ -135,6 +135,24 @@ class OverlayKind(str, Enum):
     IMAGE = "image"
     COLOR_PANEL = "color_panel"
     COMPARISON_LABEL = "comparison_label"
+
+
+class GradientDirection(str, Enum):
+    """Direction a scrim fades, from opaque to transparent.
+
+    A **scrim** is the primitive that makes imagery-first composition possible.
+    Text over a photograph needs protection, and a flat panel gives it the
+    corporate look the owner rejected: a box around every caption. A gradient
+    protects the text and lets the image breathe, which is how broadcast and
+    games have always done it.
+
+    Named by where the *opaque* edge is.
+    """
+
+    FROM_BOTTOM = "from_bottom"
+    FROM_TOP = "from_top"
+    FROM_LEFT = "from_left"
+    FROM_RIGHT = "from_right"
 
 
 class Anchor(str, Enum):
@@ -285,7 +303,9 @@ class TextStyle(PolymationModel):
     font_family: str = Field(default="Space Grotesk", min_length=1, max_length=128)
     japanese_font_family: str | None = Field(default=None, min_length=1, max_length=128)
     font_size_px: int = Field(default=48, ge=8, le=400)
-    color: str = Field(default="palette:parchment_cream")
+    # A literal, not a palette reference: this schema is brand-agnostic and a
+    # default naming one channel's colour cannot load against another's.
+    color: str = Field(default="#FFFFFF")
     background_color: str | None = None
     background_opacity: float = Field(default=0.0, ge=0.0, le=1.0)
     padding_px: int = Field(default=24, ge=0, le=400)
@@ -329,6 +349,9 @@ class Overlay(PolymationModel):
     width_fraction: float | None = Field(default=None, gt=0.0, le=1.0)
     height_fraction: float | None = Field(default=None, gt=0.0, le=1.0)
     fill_color: str | None = None
+    #: Fade a colour panel instead of filling it flat. Only meaningful for
+    #: ``COLOR_PANEL``; validation rejects it elsewhere.
+    gradient: GradientDirection | None = None
     opacity: float = Field(default=1.0, ge=0.0, le=1.0)
     style: TextStyle = Field(default_factory=TextStyle)
     fade_in_frames: int = Field(default=0, ge=0, le=300)
@@ -372,6 +395,16 @@ class Overlay(PolymationModel):
         elif self.kind is OverlayKind.COLOR_PANEL:
             if self.fill_color is None:
                 raise ValueError("overlay kind 'color_panel' requires fill_color")
+            if self.width_fraction is None or self.height_fraction is None:
+                raise ValueError(
+                    "overlay kind 'color_panel' requires width_fraction and height_fraction"
+                )
+
+        if self.gradient is not None and self.kind is not OverlayKind.COLOR_PANEL:
+            raise ValueError(
+                f"overlay kind {self.kind.value!r} cannot carry a gradient; only a "
+                f"colour panel fades. Use a colour panel behind the text instead."
+            )
             if self.width_fraction is None or self.height_fraction is None:
                 raise ValueError(
                     "overlay kind 'color_panel' requires width_fraction and height_fraction"
@@ -450,7 +483,8 @@ class CompositionShot(PolymationModel):
     fit_mode: ShotFitMode = ShotFitMode.CONTAIN
     crop: CropRect | None = None
     scaling: ScalingQuality = ScalingQuality.SMOOTH
-    background_color: str = "palette:deep_indigo"
+    # A literal for the same reason as TextStyle.color above.
+    background_color: str = "#000000"
     source_trim: SourceTrim | None = None
     short_source_policy: ShortSourcePolicy = ShortSourcePolicy.ERROR
     motion: Motion = Field(default_factory=Motion)

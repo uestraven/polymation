@@ -198,10 +198,7 @@ def brand_report(brand: object) -> dict[str, object]:
             scheme_for(surface, brand).to_dict()  # type: ignore[arg-type]
             for surface in Surface
         ],
-        "palette": {
-            name: getattr(brand.palette, name)  # type: ignore[attr-defined]
-            for name in sorted(type(brand.palette).model_fields)  # type: ignore[attr-defined]
-        },
+        "palette": dict(brand.palette.colors),  # type: ignore[attr-defined]
     }
 
 

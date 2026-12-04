@@ -95,18 +95,23 @@ def test_a_cards_backing_panel_matches_the_background_it_computed_against(
     than the one the scene supplied.
     """
     asset_ids = {name: f"asset-{name}" for name in BACKING_PANELS.values()}
-    for surface, panel in BACKING_PANELS.items():
-        result = T.TemplateResult(template=T.TemplateName.QUOTE_CARD, background_color=surface)
-        assert backing_asset(result, asset_ids) == asset_ids[panel]
+    # Keyed by colour *role* since M0.3.2, so a rebrand needs no change here.
+    for role, panel in BACKING_PANELS.items():
+        result = T.TemplateResult(
+            template=T.TemplateName.QUOTE_CARD, background_color=channel.brand.role(role)
+        )
+        assert backing_asset(result, asset_ids, channel.brand) == asset_ids[panel]
 
 
-def test_an_unbacked_background_is_refused_rather_than_guessed() -> None:
+def test_an_unbacked_background_is_refused_rather_than_guessed(
+    channel: ChannelConfig,
+) -> None:
     """The failing direction: silently defaulting is how the defect happened."""
     result = T.TemplateResult(
-        template=T.TemplateName.QUOTE_CARD, background_color="palette:crt_amber"
+        template=T.TemplateName.QUOTE_CARD, background_color="palette:power_yellow"
     )
     with pytest.raises(RenderError, match="no generated panel"):
-        backing_asset(result, {})
+        backing_asset(result, {}, channel.brand)
 
 
 def test_the_quotation_scene_uses_the_light_surface(channel: ChannelConfig) -> None:
@@ -116,12 +121,13 @@ def test_the_quotation_scene_uses_the_light_surface(channel: ChannelConfig) -> N
         quote="世界が途切れずに続いていると感じてほしかった。",
         attribution="時田貴司",
         span=T.FrameSpan(start_frame=0, duration_frames=240),
-        panel="palette:parchment_cream",
+        panel=channel.brand.role("surface_alt"),
     )
-    assert quotation.background_color == "palette:parchment_cream"
+    assert quotation.background_color == channel.brand.role("surface_alt")
     text = next(o for o in quotation.overlays if o.overlay_id.endswith("-text"))
-    assert text.style.color == "palette:deep_indigo"
-    assert BACKING_PANELS[quotation.background_color] == "card_light"
+    # The template chooses text that works on the surface it was given; the
+    # caller does not guess. On arcade purple that is white at 4.61:1.
+    assert text.style.color == channel.brand.role("text_primary")
 
 
 # --- captions -----------------------------------------------------------------

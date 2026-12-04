@@ -32,13 +32,16 @@ from polymation.branding.legibility import (
     best_text_colour_for,
     check_contrast,
     check_text_legibility,
+    guaranteed_contrast_over_veil,
 )
 from polymation.branding.surfaces import (
-    TEXT_BEARING,
     Surface,
+    accent_cycle,
     is_decorative_only,
     pairing_permitted,
     scheme_for,
+    surface_of,
+    text_bearing,
 )
 from polymation.branding.typography import (
     TypeRole,
@@ -50,6 +53,7 @@ from polymation.branding.typography import (
 from polymation.config.channel import ChannelBrand
 from polymation.schemas.timeline import (
     Anchor,
+    GradientDirection,
     Overlay,
     OverlayKind,
     ShotFitMode,
@@ -74,6 +78,42 @@ PANEL_OPACITY = 0.88
 
 #: Opacity for a lower third's backing bar.
 BAR_OPACITY = 0.90
+
+#: A scrim covers the **whole frame** and is shaped by its eased gradient
+#: rather than by its height.
+#:
+#: It was two thirds, anchored to the bottom — and an overlay anchors inside the
+#: safe area, so it stopped ~54px short of the frame edge and left a bright
+#: unprotected band under the text. The same mistake as M0.3.1's pillarbox
+#: panels, and visible the first time a card was rendered over imagery. A
+#: full-frame panel anchored at the centre bleeds correctly, and the ramp
+#: (``text.GRADIENT_EASE``) keeps the top of the subject clean.
+SCRIM_HEIGHT_FRACTION = 1.0
+SCRIM_OPACITY = 0.97
+
+#: Opacity of a **veil**: a flat full-frame dim over imagery, used where text is
+#: centred rather than anchored low.
+#:
+#: A gradient protects the bottom of the frame. Centred text over a bottom-up
+#: gradient gets no protection at all, which is exactly what the quote, chapter
+#: and closing cards did the first time they were rendered over imagery.
+#:
+#: 0.68 is not a taste judgement. A veil of the surface colour at this opacity
+#: over the *brightest image possible* leaves white text at 6.6:1 — so the
+#: guarantee holds for any imagery, which is the first time anything in this
+#: project could promise contrast over unknown media. See
+#: `legibility.guaranteed_contrast_over_veil`.
+VEIL_OPACITY = 0.68
+
+#: A comparison's media regions, as fractions of the frame. Large on purpose:
+#: the subjects are the comparison and the labels annotate them.
+COMPARISON_IMAGE_WIDTH = 0.455
+COMPARISON_IMAGE_HEIGHT = 0.62
+
+#: Thickness of an accent bar, as a fraction of frame height. Chunky on
+#: purpose: the previous direction used 0.5%-wide hairlines, which read as a
+#: ruled line in a document rather than as a graphic element.
+ACCENT_BAR_FRACTION = 0.013
 
 
 class TemplateName(str, Enum):
@@ -129,7 +169,7 @@ class TemplateResult:
     implies_chronology: bool = False
     #: The background colour the shot beneath should use, so the card sits on
     #: the surface it was designed against.
-    background_color: str = "palette:deep_indigo"
+    background_color: str = ""
     #: Contrast measurements, for reporting.
     contrast: dict[str, ContrastCheck] = field(default_factory=dict)
 
@@ -151,12 +191,28 @@ class TemplateResult:
         }
 
 
+#: Text padding as a multiple of font size.
+#:
+#: Was 0.40 for every role until M0.3.2, which was tuned for 48px type. At the
+#: new title size of 121px it put 48px of dead air above and below the title and
+#: split the opening's stack in half — visible immediately on a render, while the
+#: measured-stack machinery dutifully honoured it.
+#:
+#: The panelled value stays larger: there, padding is the inset between the text
+#: and the edge of its own backing panel, so it must scale with the type.
+TEXT_PADDING_FRACTION = 0.16
+PANELLED_PADDING_FRACTION = 0.34
+
+
 def _style_for(
     brand: ChannelBrand,
     role: TypeRole,
     *,
     authoring_height: int,
     color: str,
+    #: The background the shot beneath should use. ``None`` means the template
+    #: has no opinion — the lower third sits over whatever media is playing —
+    #: and the caller supplies one.
     background_color: str | None = None,
     background_opacity: float = 0.0,
     align: TextAlign = TextAlign.LEFT,
@@ -177,11 +233,102 @@ def _style_for(
         color=color,
         background_color=background_color,
         background_opacity=background_opacity,
-        padding_px=max(0, round(spec.size_px(authoring_height) * 0.40)),
+        padding_px=max(
+            0,
+            round(
+                spec.size_px(authoring_height)
+                * (
+                    PANELLED_PADDING_FRACTION
+                    if background_color is not None and background_opacity > 0
+                    else TEXT_PADDING_FRACTION
+                )
+            ),
+        ),
         line_spacing_px=spec.line_spacing_px(authoring_height),
         max_width_fraction=max_width_fraction,
         align=align,
     )
+
+
+def _add_imagery(
+    result: TemplateResult,
+    *,
+    prefix: str,
+    span: FrameSpan,
+    image_asset_id: str,
+    panel: str,
+    brand: ChannelBrand,
+    scrim: bool = True,
+    gradient: GradientDirection | None = GradientDirection.FROM_BOTTOM,
+    veil_opacity: float = VEIL_OPACITY,
+) -> None:
+    """Put full-bleed imagery behind a card, with a gradient scrim over it.
+
+    Every imagery-first template needs the same two overlays in the same order,
+    and the scrim has one correct geometry — full frame, centre-anchored, shaped
+    by its ramp. Doing it once means the next template cannot get the
+    safe-area-anchoring wrong again.
+
+    ``gradient=None`` draws a flat **veil** instead: use it where the text is
+    centred, because a bottom-up gradient protects the bottom of the frame and
+    centred text is not there. The veil's opacity carries a guarantee (see
+    :data:`VEIL_OPACITY`); the gradient's does not, which is why anchoring text
+    low is still the better composition where it suits the content.
+    """
+    result.overlays.append(
+        Overlay(
+            overlay_id=f"{prefix}-image",
+            kind=OverlayKind.IMAGE,
+            span=span,
+            anchor=Anchor.MIDDLE_CENTER,
+            image_asset_id=image_asset_id,
+            width_fraction=1.0,
+            height_fraction=1.0,
+            opacity=1.0,
+        )
+    )
+    if scrim:
+        result.overlays.append(
+            Overlay(
+                overlay_id=f"{prefix}-scrim" if gradient else f"{prefix}-veil",
+                kind=OverlayKind.COLOR_PANEL,
+                span=span,
+                anchor=Anchor.MIDDLE_CENTER,
+                width_fraction=1.0,
+                height_fraction=SCRIM_HEIGHT_FRACTION,
+                fill_color=panel,
+                gradient=gradient,
+                opacity=SCRIM_OPACITY if gradient else veil_opacity,
+            )
+        )
+        if gradient is None:
+            # Record the guarantee so a template that veils can report what its
+            # text is worth over the worst imagery it could be given.
+            result.contrast[f"{prefix}-veil-guarantee"] = guaranteed_contrast_over_veil(
+                brand.role("text_primary"), panel, veil_opacity, brand
+            )
+
+
+def _brand_defaults(
+    brand: ChannelBrand,
+    *,
+    panel: str | None = None,
+    accent: str | None = None,
+) -> tuple[str, str]:
+    """Fill unspecified colours from the brand's roles.
+
+    Templates take ``None`` rather than a colour literal, so no template names
+    a colour and a rebrand is a configuration change. Before M0.3.2 every
+    signature defaulted to ``"palette:deep_indigo"``, which hardcoded one
+    channel's palette into ten function signatures.
+    """
+    resolved_panel = panel if panel is not None else brand.role("surface_primary")
+    if accent is not None:
+        resolved_accent = accent
+    else:
+        available = accent_cycle(brand, surface_of(resolved_panel, brand) or Surface.PRIMARY)
+        resolved_accent = available[0]
+    return resolved_panel, resolved_accent
 
 
 @dataclass(frozen=True)
@@ -284,10 +431,12 @@ def title_card(
     fps: int = 30,
     authoring_height: int = DEFAULT_AUTHORING_HEIGHT,
     authoring_width: int = DEFAULT_AUTHORING_WIDTH,
-    panel: str = "palette:deep_indigo",
+    panel: str | None = None,
     over_media: bool = False,
+    image_asset_id: str | None = None,
+    align: TextAlign = TextAlign.LEFT,
 ) -> TemplateResult:
-    """The editorial opening: content pillar, title, subtitle, release and source.
+    """The editorial opening hook: subject imagery first, title over it.
 
     The stack is built from *measured* heights, so a title that wraps to two or
     three lines pushes everything below it down rather than being drawn through
@@ -303,18 +452,39 @@ def title_card(
         source_label: provenance of the primary subject media, e.g. "Author's
             capture". Bottom-right in the smallest role, because it is a
             citation rather than part of the composition.
-        over_media: draw a full-frame scrim behind the stack. Required when the
-            card sits over the primary subject's image or video rather than a
-            flat panel: without it, contrast depends on the media, which no
-            check can verify in advance (see M-20).
+        image_asset_id: full-bleed subject imagery. Supplying it implies
+            ``over_media``: the imagery is the composition and the type sits on
+            it, which is what makes this an opening *hook* rather than a slide.
+        over_media: protect the text with a bottom-up gradient scrim. Required
+            when the card sits over imagery: without it contrast depends on the
+            media, which no check can verify in advance (see M-20).
+        align: ``LEFT`` by default since M0.3.2. Centred type over imagery reads
+            as a title card from a corporate deck; anchoring the stack to one
+            corner leaves the subject visible and is what the owner's feedback
+            about dynamic composition asks for.
     """
+    panel, accent_color = _brand_defaults(brand, panel=panel)
     result = TemplateResult(template=TemplateName.TITLE_CARD, background_color=panel)
     text_color, _ = best_text_colour_for(panel, brand)
     accent_color = _accent_against(panel, brand)
 
+    if image_asset_id is not None:
+        # The subject is the composition; the type sits on it.
+        _add_imagery(
+            result,
+            prefix=prefix,
+            span=span,
+            image_asset_id=image_asset_id,
+            panel=panel,
+            brand=brand,
+            gradient=None,
+        )
+        over_media = False  # _add_imagery already drew the scrim
+
     if over_media:
-        # A scrim, not a tint: the stack's contrast must come from something
-        # this template controls, and the media beneath is not that.
+        # A gradient, not a box. A flat scrim over imagery is the corporate
+        # look the owner rejected; a fade protects the text and leaves the top
+        # two thirds of the subject untouched.
         result.overlays.append(
             Overlay(
                 overlay_id=f"{prefix}-scrim",
@@ -322,9 +492,10 @@ def title_card(
                 span=span,
                 anchor=Anchor.MIDDLE_CENTER,
                 width_fraction=1.0,
-                height_fraction=1.0,
+                height_fraction=SCRIM_HEIGHT_FRACTION,
                 fill_color=panel,
-                opacity=PANEL_OPACITY,
+                gradient=GradientDirection.FROM_BOTTOM,
+                opacity=SCRIM_OPACITY,
             )
         )
 
@@ -352,8 +523,51 @@ def title_card(
     if release_info:
         items.append(_StackItem(TypeRole.BODY, release_info, widths[TypeRole.BODY], 0.020))
 
-    offsets = _stack_offsets(
-        brand, items, frame_width=authoring_width, frame_height=authoring_height
+    # Anchor the stack low and to one side rather than in the middle. Centred
+    # type over imagery covers the subject and reads as a corporate title
+    # slide; a corner-anchored block leaves the subject visible, which is the
+    # point of leading with imagery.
+    if align is TextAlign.CENTER:
+        stack_anchor = Anchor.BOTTOM_CENTER
+    elif align is TextAlign.RIGHT:
+        stack_anchor = Anchor.BOTTOM_RIGHT
+    else:
+        stack_anchor = Anchor.BOTTOM_LEFT
+
+    # Accumulated from the bottom up, not translated from `_stack_offsets`.
+    # Those offsets are relative to a stack centred on the frame, and a
+    # bottom-anchored overlay is placed by its own bottom edge — so converting
+    # between them needs each item's height, and skipping that drew the eyebrow
+    # straight through the title. Same defect class as M0.3's, different sum.
+    lift = round(authoring_height * 0.052)
+    cursor = lift
+    placements: list[tuple[_StackItem, int]] = []
+    for item in reversed(items):
+        placements.append((item, -cursor))
+        metrics = measure_role(
+            brand,
+            item.role,
+            _apply_case(item.text, item.role),
+            frame_width=authoring_width,
+            frame_height=authoring_height,
+            max_width_fraction=item.max_width_fraction,
+        )
+        cursor += metrics.height + round(authoring_height * item.gap_fraction)
+    placements.reverse()
+
+    # An accent bar above the stack: a graphic element, not a rule.
+    result.overlays.append(
+        Overlay(
+            overlay_id=f"{prefix}-bar",
+            kind=OverlayKind.COLOR_PANEL,
+            span=span,
+            anchor=stack_anchor,
+            offset_y_px=-(cursor + round(authoring_height * 0.018)),
+            width_fraction=0.11,
+            height_fraction=ACCENT_BAR_FRACTION,
+            fill_color=accent_color,
+            opacity=1.0,
+        )
     )
 
     kinds = {
@@ -375,7 +589,7 @@ def title_card(
         TypeRole.BODY: "release",
     }
 
-    for item, offset in zip(items, offsets, strict=True):
+    for item, offset in placements:
         identifier = f"{prefix}-{suffixes[item.role]}"
         color = colors[item.role]
         result.overlays.append(
@@ -383,7 +597,7 @@ def title_card(
                 overlay_id=identifier,
                 kind=kinds[item.role],
                 span=span,
-                anchor=Anchor.MIDDLE_CENTER,
+                anchor=stack_anchor,
                 offset_y_px=offset,
                 text=_apply_case(item.text, item.role),
                 style=_style_for(
@@ -391,7 +605,7 @@ def title_card(
                     item.role,
                     authoring_height=authoring_height,
                     color=color,
-                    align=TextAlign.CENTER,
+                    align=align,
                     max_width_fraction=item.max_width_fraction,
                 ),
             )
@@ -453,14 +667,17 @@ def lower_third(
     prefix: str = "lower",
     fps: int = 30,
     authoring_height: int = DEFAULT_AUTHORING_HEIGHT,
-    bar_color: str = "palette:deep_indigo",
-    accent_color: str = "palette:crt_amber",
+    bar_color: str | None = None,
+    accent_color: str | None = None,
     offset_y_px: int = -200,
 ) -> TemplateResult:
     """A lower third: an accent rule, a bar, a primary line, optional secondary.
 
     ``offset_y_px`` defaults clear of burned-in captions, which sit lower.
     """
+    bar_color, accent_default = _brand_defaults(brand, panel=bar_color)
+    if accent_color is None:
+        accent_color = accent_default
     result = TemplateResult(template=TemplateName.LOWER_THIRD)
     text_color, _ = best_text_colour_for(bar_color, brand)
 
@@ -557,18 +774,31 @@ def quote_card(
     quote: str,
     span: FrameSpan,
     attribution: str | None = None,
+    image_asset_id: str | None = None,
     prefix: str = "quote",
     fps: int = 30,
     authoring_height: int = DEFAULT_AUTHORING_HEIGHT,
     authoring_width: int = DEFAULT_AUTHORING_WIDTH,
-    panel: str = "palette:deep_indigo",
+    panel: str | None = None,
 ) -> TemplateResult:
     """A pull quote, set in the brand's secondary (serif) face.
 
     The serif is what distinguishes quoted material from the channel's own
     narration — a typographic signal rather than a label saying "quote".
     """
+    panel, _ = _brand_defaults(brand, panel=panel)
     result = TemplateResult(template=TemplateName.QUOTE_CARD, background_color=panel)
+    if image_asset_id is not None:
+        # §6 T06: a quotation should not default to a static text-only slide.
+        _add_imagery(
+            result,
+            prefix=prefix,
+            span=span,
+            image_asset_id=image_asset_id,
+            panel=panel,
+            brand=brand,
+            gradient=None,
+        )
     text_color, _ = best_text_colour_for(panel, brand)
     accent_color = _accent_against(panel, brand)
 
@@ -648,10 +878,12 @@ def comparison(
     heading: str | None = None,
     left_note: str | None = None,
     right_note: str | None = None,
+    left_image_asset_id: str | None = None,
+    right_image_asset_id: str | None = None,
     prefix: str = "cmp",
     fps: int = 30,
     authoring_height: int = DEFAULT_AUTHORING_HEIGHT,
-    background: str = "palette:deep_indigo",
+    background: str | None = None,
     left_panel: str | None = None,
     right_panel: str | None = None,
 ) -> TemplateResult:
@@ -666,7 +898,27 @@ def comparison(
     every comparison card ever built; vermilion is the accent, and the accent
     does not sit behind labels (see ``surfaces.py``).
     """
+    background, _ = _brand_defaults(brand, panel=background)
     result = TemplateResult(template=TemplateName.COMPARISON, background_color=background)
+    # §6 T03: both subjects large and easy to compare. The images are the
+    # comparison; the labels annotate them. Panels are only drawn where there is
+    # no image to carry the label, so supplying imagery removes the
+    # "presentation-style text block" the owner objected to.
+    for side, asset in (("left", left_image_asset_id), ("right", right_image_asset_id)):
+        if asset is None:
+            continue
+        result.overlays.append(
+            Overlay(
+                overlay_id=f"{prefix}-{side}-image",
+                kind=OverlayKind.IMAGE,
+                span=span,
+                anchor=Anchor.MIDDLE_LEFT if side == "left" else Anchor.MIDDLE_RIGHT,
+                image_asset_id=asset,
+                width_fraction=COMPARISON_IMAGE_WIDTH,
+                height_fraction=COMPARISON_IMAGE_HEIGHT,
+                opacity=1.0,
+            )
+        )
 
     # Default both panels to colours that read against the card rather than to
     # ones that happen to match it. The two sides are deliberately allowed to
@@ -734,8 +986,13 @@ def comparison(
             span=span,
             fps=fps,
             foreground=heading_color,
-            panel="palette:deep_indigo",
-            panel_opacity=PANEL_OPACITY,
+            # The panel the heading actually sits on, at its actual opacity.
+            # This passed a hardcoded colour and a fixed opacity until M0.3.2,
+            # so the reported contrast for a comparison heading was measured
+            # against a surface it was not on — and against a panel even when
+            # the heading had none.
+            panel=heading_panel,
+            panel_opacity=heading_panel_opacity,
         )
 
     for side, anchor, panel, label, note in (
@@ -834,15 +1091,28 @@ def end_card(
     span: FrameSpan,
     note: str | None = None,
     wordmark: bool = True,
+    image_asset_id: str | None = None,
     prefix: str = "end",
     fps: int = 30,
     authoring_height: int = DEFAULT_AUTHORING_HEIGHT,
     authoring_width: int = DEFAULT_AUTHORING_WIDTH,
-    panel: str = "palette:deep_indigo",
-    accent: str = "palette:vermilion",
+    panel: str | None = None,
+    accent: str | None = None,
 ) -> TemplateResult:
     """A closing card: a vermilion accent edge, optional wordmark, headline, note."""
+    panel, accent = _brand_defaults(brand, panel=panel, accent=accent)
     result = TemplateResult(template=TemplateName.END_CARD, background_color=panel)
+    if image_asset_id is not None:
+        # §6 T08: a memorable final image, with the brand kept brief over it.
+        _add_imagery(
+            result,
+            prefix=prefix,
+            span=span,
+            image_asset_id=image_asset_id,
+            panel=panel,
+            brand=brand,
+            gradient=None,
+        )
     text_color, _ = best_text_colour_for(panel, brand)
     accent_color = _accent_against(panel, brand)
 
@@ -1006,14 +1276,18 @@ def _accent_against(panel: str, brand: ChannelBrand) -> str:
     primary, _ = best_text_colour_for(panel, brand)
     candidates: list[tuple[str, ContrastCheck]] = []
 
-    for name in sorted(type(brand.palette).model_fields):
+    for name in brand.palette.names:
         spec = f"palette:{name}"
         # Skip the primary (so accent and body text differ), anything barred by
         # role, and the decorative-only colours. The last exclusion is the point
         # of this function existing after M0.3.1: picking purely by measurement
         # chose vermilion for a quotation's attribution on parchment at 3.79:1 —
         # under target, and the accent doing a text colour's job again.
-        if spec == primary or is_decorative_only(spec) or not pairing_permitted(spec, panel):
+        if (
+            spec == primary
+            or is_decorative_only(spec, brand)
+            or not pairing_permitted(spec, panel, brand)
+        ):
             continue
         check = check_contrast(spec, panel, brand)
         if check.comfortable:
@@ -1027,7 +1301,7 @@ def _accent_against(panel: str, brand: ChannelBrand) -> str:
 def _panel_against(background: str, brand: ChannelBrand, *, avoid: str | None = None) -> str:
     """A text-bearing palette colour clearly distinguishable from ``background``.
 
-    Restricted to :data:`~polymation.branding.surfaces.TEXT_BEARING` since
+    Restricted to the brand's text-bearing colours since
     M0.3.1. Before that this picked purely by measurement and chose vermilion
     for a panel on an indigo card — legible at 4.46:1 after blending, under the
     comfort target, and wrong for the brand, because vermilion is the accent and
@@ -1038,7 +1312,7 @@ def _panel_against(background: str, brand: ChannelBrand, *, avoid: str | None = 
     content on it.
     """
     candidates: list[tuple[str, float]] = []
-    for name in TEXT_BEARING:
+    for name in sorted(text_bearing(brand)):
         spec = f"palette:{name}"
         if spec == background or spec == avoid:
             continue
@@ -1150,7 +1424,7 @@ def archival_showcase(
     fps: int = 30,
     authoring_height: int = DEFAULT_AUTHORING_HEIGHT,
     authoring_width: int = DEFAULT_AUTHORING_WIDTH,
-    background: str = "palette:deep_indigo",
+    background: str | None = None,
     pillarbox: bool = True,
     clean: bool = False,
 ) -> TemplateResult:
@@ -1174,6 +1448,7 @@ def archival_showcase(
     ``clean`` still returns the fit, so the caller gets aspect preservation
     without the furniture.
     """
+    background, _ = _brand_defaults(brand, panel=background)
     result = TemplateResult(template=TemplateName.ARCHIVAL_SHOWCASE, background_color=background)
     fit = archival_fit(source_width, source_height, frame_ratio=authoring_width / authoring_height)
     result.archival_fit = fit
@@ -1207,7 +1482,7 @@ def archival_showcase(
     if not lines:
         return result
 
-    scheme = scheme_for(Surface.DARK, brand)
+    scheme = scheme_for(Surface.PRIMARY, brand)
     colors = {
         TypeRole.LOWER_THIRD: scheme.primary_text,
         TypeRole.LOWER_THIRD_SUB: scheme.primary_text,
@@ -1306,15 +1581,26 @@ class TimelinePlacement(str, Enum):
 
 @dataclass(frozen=True)
 class TimelineEvent:
-    """One dated point on a historical timeline."""
+    """One dated point on a historical timeline.
+
+    ``image_asset_id`` attaches a thumbnail above the tick. §6 T04 asks for
+    accompanying imagery where appropriate, and a timeline of games with no
+    pictures of them is the business-report look the owner rejected.
+    """
 
     year: int
     label: str
     note: str | None = None
+    image_asset_id: str | None = None
 
     def to_dict(self) -> dict[str, Any]:
         """JSON-serialisable form."""
-        return {"year": self.year, "label": self.label, "note": self.note}
+        return {
+            "year": self.year,
+            "label": self.label,
+            "note": self.note,
+            "image_asset_id": self.image_asset_id,
+        }
 
 
 #: Horizontal span a timeline occupies, as a fraction of the frame. Leaves room
@@ -1325,6 +1611,10 @@ TIMELINE_TRACK_FRACTION = 0.76
 #: Vertical position of the timeline axis, as a fraction of frame height from
 #: the middle. Slightly below centre, leaving room for the heading above.
 TIMELINE_AXIS_OFFSET = 0.02
+
+#: Size of a timeline event's thumbnail, as fractions of the frame.
+TIMELINE_IMAGE_WIDTH = 0.155
+TIMELINE_IMAGE_HEIGHT = 0.175
 
 #: Thickness of the axis rule and of a tick, as fractions of frame height.
 TIMELINE_RULE_FRACTION = 0.004
@@ -1376,7 +1666,7 @@ def historical_timeline(
     fps: int = 30,
     authoring_height: int = DEFAULT_AUTHORING_HEIGHT,
     authoring_width: int = DEFAULT_AUTHORING_WIDTH,
-    background: str = "palette:deep_indigo",
+    background: str | None = None,
 ) -> TemplateResult:
     """An ordered historical timeline: heading, axis, dated events, optional notes.
 
@@ -1393,6 +1683,7 @@ def historical_timeline(
     as findings; the template does not shrink type to make a crowded timeline
     fit, because that trades a visible problem for an illegible one.
     """
+    background, _ = _brand_defaults(brand, panel=background)
     result = TemplateResult(template=TemplateName.HISTORICAL_TIMELINE, background_color=background)
     result.implies_chronology = placement is TimelinePlacement.PROPORTIONAL
 
@@ -1408,11 +1699,11 @@ def historical_timeline(
         return result
 
     ordered = sorted(events, key=lambda event: (event.year, event.label))
-    scheme = scheme_for(Surface.DARK, brand) if background == "palette:deep_indigo" else None
-    text_color = scheme.primary_text if scheme else best_text_colour_for(background, brand)[0]
-    label_color = scheme.secondary_text if scheme else text_color
-    accent = scheme.accent if scheme else "palette:vermilion"
-    year_color = scheme.secondary_text if scheme else text_color
+    scheme = scheme_for(surface_of(background, brand) or Surface.PRIMARY, brand)
+    text_color = scheme.primary_text
+    label_color = scheme.secondary_text
+    accent = scheme.accent
+    year_color = scheme.secondary_text
 
     axis_y = round(authoring_height * TIMELINE_AXIS_OFFSET)
     track_px = round(authoring_width * TIMELINE_TRACK_FRACTION)
@@ -1486,6 +1777,22 @@ def historical_timeline(
                 opacity=1.0,
             )
         )
+
+        if event.image_asset_id is not None:
+            result.overlays.append(
+                Overlay(
+                    overlay_id=f"{prefix}-image-{suffix}",
+                    kind=OverlayKind.IMAGE,
+                    span=span,
+                    anchor=Anchor.MIDDLE_CENTER,
+                    offset_x_px=offset_x,
+                    offset_y_px=axis_y - round(authoring_height * 0.175),
+                    image_asset_id=event.image_asset_id,
+                    width_fraction=TIMELINE_IMAGE_WIDTH,
+                    height_fraction=TIMELINE_IMAGE_HEIGHT,
+                    opacity=1.0,
+                )
+            )
 
         year_identifier = f"{prefix}-year-{suffix}"
         year_text = str(event.year)
@@ -1687,7 +1994,7 @@ def annotated_evidence(
     prefix: str = "evid",
     fps: int = 30,
     authoring_height: int = DEFAULT_AUTHORING_HEIGHT,
-    background: str = "palette:deep_indigo",
+    background: str | None = None,
 ) -> TemplateResult:
     """Point at something in source media and say what it is.
 
@@ -1707,6 +2014,7 @@ def annotated_evidence(
         placements: what :func:`render_annotation_layer` returned, so off-screen
             marks can be reported without recomputing the mapping.
     """
+    background, _ = _brand_defaults(brand, panel=background)
     result = TemplateResult(template=TemplateName.ANNOTATED_EVIDENCE, background_color=background)
     location = f"template:{TemplateName.ANNOTATED_EVIDENCE.value}"
 
@@ -1716,7 +2024,7 @@ def annotated_evidence(
             f"pass the list render_annotation_layer returned"
         )
 
-    scheme = scheme_for(Surface.DARK, brand)
+    scheme = scheme_for(Surface.PRIMARY, brand)
 
     result.overlays.append(
         Overlay(
@@ -1837,11 +2145,12 @@ def chapter_marker(
     span: FrameSpan,
     number: int | None = None,
     subtitle: str | None = None,
+    image_asset_id: str | None = None,
     prefix: str = "chapter",
     fps: int = 30,
     authoring_height: int = DEFAULT_AUTHORING_HEIGHT,
     authoring_width: int = DEFAULT_AUTHORING_WIDTH,
-    background: str = "palette:deep_indigo",
+    background: str | None = None,
     accents: bool = True,
 ) -> TemplateResult:
     """A restrained section divider: optional number, title, optional subtitle.
@@ -1855,11 +2164,23 @@ def chapter_marker(
     leaves type alone on the background, which is the right choice when the
     marker sits over footage rather than a flat card.
     """
+    background, _ = _brand_defaults(brand, panel=background)
     result = TemplateResult(template=TemplateName.CHAPTER_MARKER, background_color=background)
-    scheme = scheme_for(Surface.DARK, brand) if background == "palette:deep_indigo" else None
-    text_color = scheme.primary_text if scheme else best_text_colour_for(background, brand)[0]
-    accent = scheme.accent if scheme else "palette:vermilion"
-    label_color = scheme.secondary_text if scheme else text_color
+    if image_asset_id is not None:
+        # §6 T07: appear over imagery rather than interrupting with a full card.
+        _add_imagery(
+            result,
+            prefix=prefix,
+            span=span,
+            image_asset_id=image_asset_id,
+            panel=background,
+            brand=brand,
+            gradient=None,
+        )
+    scheme = scheme_for(surface_of(background, brand) or Surface.PRIMARY, brand)
+    text_color = scheme.primary_text
+    accent = scheme.accent
+    label_color = scheme.secondary_text
 
     items: list[_StackItem] = []
     if number is not None:

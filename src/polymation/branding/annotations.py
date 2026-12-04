@@ -243,19 +243,26 @@ def render_annotation_layer(
     frame_height: int,
     destination: Path,
     fit_mode: ShotFitMode = ShotFitMode.CONTAIN,
-    mark_color: str = "palette:vermilion",
-    badge_text_color: str = "palette:parchment_cream",
+    mark_color: str | None = None,
+    badge_text_color: str | None = None,
 ) -> list[FramePlacement]:
     """Draw every mark into one full-frame RGBA layer.
 
-    Vermilion by default: this is exactly the decorative, attention-directing
-    job the brand reserves it for, and it is the one role where the accent
-    sitting on arbitrary media is right rather than a contrast problem — a mark
-    is not text.
+    Marks use the brand's loudest accent by default, which is the decorative,
+    attention-directing job accents exist for.
 
     Returns each annotation's placement so the caller can report the ones that
     a crop pushed off-screen.
     """
+    # Marks take the brand's loudest accent and badges its primary text,
+    # unless the caller names something. An annotation is the one place an
+    # accent sitting on arbitrary media is right rather than a contrast
+    # problem: a mark is not text.
+    if mark_color is None:
+        mark_color = brand.role("accent_primary")
+    if badge_text_color is None:
+        badge_text_color = brand.role("text_primary")
+
     stroke = max(2, round(frame_height * STROKE_FRACTION))
     badge_radius = max(8, round(frame_height * BADGE_FRACTION))
     gap = max(4, round(frame_height * BADGE_GAP_FRACTION))

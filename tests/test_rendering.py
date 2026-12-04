@@ -96,14 +96,14 @@ def test_toolchain_availability_matches_both_tools() -> None:
 
 
 def test_contain_mode_pads_rather_than_stretching() -> None:
-    chain = _fit_filter(FitMode.CONTAIN, "0x191D38")
+    chain = _fit_filter(FitMode.CONTAIN, "0x14112B")
     assert "force_original_aspect_ratio=decrease" in chain
     assert f"pad={OUTPUT_WIDTH}:{OUTPUT_HEIGHT}" in chain
-    assert "color=0x191D38" in chain
+    assert "color=0x14112B" in chain
 
 
 def test_cover_mode_crops_rather_than_stretching() -> None:
-    chain = _fit_filter(FitMode.COVER, "0x191D38")
+    chain = _fit_filter(FitMode.COVER, "0x14112B")
     assert "force_original_aspect_ratio=increase" in chain
     assert f"crop={OUTPUT_WIDTH}:{OUTPUT_HEIGHT}" in chain
 
@@ -127,7 +127,7 @@ def test_the_filter_graph_concatenates_every_shot() -> None:
         )
         for index in range(3)
     ]
-    graph = _build_filter_graph(shots, "0x191D38")
+    graph = _build_filter_graph(shots, "0x14112B")
 
     assert "concat=n=3:v=1:a=0[vout]" in graph
     assert "[v0][v1][v2]concat" in graph
@@ -407,7 +407,7 @@ def test_the_four_by_three_source_is_pillarboxed_not_stretched(
         assert rgb.size == (OUTPUT_WIDTH, OUTPUT_HEIGHT)
         # A 4:3 source in a 16:9 frame leaves pillarbox bars at the left and
         # right edges, filled with the brand padding colour.
-        indigo = channel.brand.palette.as_rgb("deep_indigo")
+        indigo = channel.brand.palette.as_rgb("midnight_black")
         for sample_x in (2, OUTPUT_WIDTH - 3):
             pixel = rgb.getpixel((sample_x, OUTPUT_HEIGHT // 2))
             assert all(

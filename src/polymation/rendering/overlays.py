@@ -182,9 +182,12 @@ def render_overlay(
             width=max(1, int(profile.width * overlay.width_fraction)),
             height=max(1, int(profile.height * (overlay.height_fraction or 0.1))),
             fill_color=overlay.fill_color,
-            opacity=1.0,
+            # A flat panel's opacity is applied at composite time; a gradient
+            # has to bake it into the ramp, so it is passed through here.
+            opacity=overlay.opacity if overlay.gradient is not None else 1.0,
             destination=destination,
             brand=brand,
+            gradient=overlay.gradient,
         )
     else:
         if overlay.text is None:  # pragma: no cover - schema guarantees

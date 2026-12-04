@@ -156,14 +156,14 @@ def check_contrast(
 
 def darkest_palette_colour(brand: ChannelBrand) -> tuple[int, int, int]:
     """The brand's darkest palette colour, as a conservative backdrop."""
-    names = sorted(type(brand.palette).model_fields)
+    names = brand.palette.names
     colours = [resolve_rgb(f"palette:{name}", brand) for name in names]
     return min(colours, key=relative_luminance)
 
 
 def lightest_palette_colour(brand: ChannelBrand) -> tuple[int, int, int]:
     """The brand's lightest palette colour."""
-    names = sorted(type(brand.palette).model_fields)
+    names = brand.palette.names
     colours = [resolve_rgb(f"palette:{name}", brand) for name in names]
     return max(colours, key=relative_luminance)
 
@@ -174,7 +174,7 @@ def best_text_colour_for(background_spec: str, brand: ChannelBrand) -> tuple[str
     Used by templates so a card does not have to hardcode a text colour that
     happens to work against one panel and fails against another.
     """
-    names = sorted(type(brand.palette).model_fields)
+    names = brand.palette.names
     best: tuple[str, ContrastCheck] | None = None
 
     for name in names:
@@ -335,4 +335,37 @@ def safe_area(frame_width: int, frame_height: int, inset: float) -> SafeArea:
         top=inset_y,
         right=frame_width - inset_x,
         bottom=frame_height - inset_y,
+    )
+
+
+#: The brightest an image can be. A veil's guarantee is computed against this,
+#: so it holds for any imagery whatsoever.
+BRIGHTEST_POSSIBLE_IMAGE: tuple[int, int, int] = (255, 255, 255)
+
+
+def guaranteed_contrast_over_veil(
+    foreground_spec: str,
+    veil_spec: str,
+    opacity: float,
+    brand: ChannelBrand | None = None,
+) -> ContrastCheck:
+    """The *worst-case* contrast of text over a veiled image.
+
+    This is the answer to a limitation documented since M0.3: contrast over
+    arbitrary imagery cannot be checked, because the imagery is unknown at
+    authoring time. It cannot be checked — but it can be **bounded**. A veil of
+    known colour and opacity over the brightest image possible gives the floor
+    every darker image beats, so a veil opacity can be chosen to guarantee a
+    ratio rather than hoped to achieve one.
+
+    At 0.68 over this brand's surface, white text is guaranteed 6.6:1 against
+    any image at all; an unveiled composition guarantees nothing.
+    """
+    foreground = resolve_rgb(foreground_spec, brand)
+    veil = resolve_rgb(veil_spec, brand)
+    worst = blend_over(veil, BRIGHTEST_POSSIBLE_IMAGE, opacity)
+    return ContrastCheck(
+        ratio=contrast_ratio(foreground, worst),
+        foreground=foreground,
+        background=worst,
     )

@@ -158,7 +158,15 @@ def _palette(channel: ChannelConfig) -> tuple[tuple[int, int, int], ...]:
     """Four brand colours, in the order the synthetic drawer expects."""
     return tuple(
         channel.brand.palette.as_rgb(name)
-        for name in ("deep_indigo", "crt_amber", "parchment_cream", "vermilion")
+        for name in (
+            channel.brand.color_roles[role]
+            for role in (
+                "surface_primary",
+                "accent_tertiary",
+                "text_primary",
+                "accent_primary",
+            )
+        )
     )
 
 
@@ -333,8 +341,8 @@ def _title_style(size: int, *, align: TextAlign = TextAlign.LEFT) -> TextStyle:
     return TextStyle(
         font_family="Space Grotesk",
         font_size_px=size,
-        color="palette:parchment_cream",
-        background_color="palette:deep_indigo",
+        color="#FFFFFF",
+        background_color="#000000",
         background_opacity=0.78,
         padding_px=28,
         align=align,
@@ -479,7 +487,7 @@ def _build_scenes(asset_ids: dict[str, str]) -> list[TimelineScene]:
                     asset_id=asset_ids["video_4x3"],
                     span=FrameSpan(start_frame=0, duration_frames=300),
                     fit_mode=ShotFitMode.CONTAIN,
-                    background_color="palette:deep_indigo",
+                    background_color="#000000",
                 ),
                 CompositionShot(
                     shot_id="shot-0302",
@@ -562,7 +570,7 @@ def _build_scenes(asset_ids: dict[str, str]) -> list[TimelineScene]:
                     kind=OverlayKind.COLOR_PANEL,
                     span=FrameSpan(start_frame=30, duration_frames=820),
                     anchor=Anchor.MIDDLE_LEFT,
-                    fill_color="palette:deep_indigo",
+                    fill_color="#000000",
                     width_fraction=0.40,
                     height_fraction=0.46,
                     opacity=0.82,
@@ -572,7 +580,7 @@ def _build_scenes(asset_ids: dict[str, str]) -> list[TimelineScene]:
                     kind=OverlayKind.COLOR_PANEL,
                     span=FrameSpan(start_frame=30, duration_frames=820),
                     anchor=Anchor.MIDDLE_RIGHT,
-                    fill_color="palette:vermilion",
+                    fill_color="#C94436",
                     width_fraction=0.40,
                     height_fraction=0.46,
                     opacity=0.82,

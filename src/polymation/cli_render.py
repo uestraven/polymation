@@ -796,7 +796,7 @@ def brand_contrast(
     resolved = _resolve_workspace(workspace)
     channel_config = load_channel_config(resolved, channel)
     brand = channel_config.brand
-    names = sorted(type(brand.palette).model_fields)
+    names = brand.palette.names
 
     pairs: list[dict[str, Any]] = []
     for background in names:

@@ -252,7 +252,7 @@ def palette_specimen(brand: ChannelBrand, destination: Path) -> Specimen:
 
     scheme = scheme_for(Surface.DARK, brand)
     margin = 72
-    names = sorted(type(brand.palette).model_fields)
+    names = brand.palette.names
     swatch = 240
     pair_rows = len(names) * (len(names) - 1)
     height = (

@@ -351,11 +351,10 @@ def render_card(
     """
     timeline = _showcase_timeline(profile)
     work_dir = destination.parent / f".{destination.stem}-overlays"
-    frame = Image.new(
-        "RGB",
-        (profile.width, profile.height),
-        resolve_rgb(card.result.background_color, brand),
-    )
+    # A template with no background opinion (the lower third, which sits over
+    # media) gets the brand's primary surface for review purposes.
+    background = card.result.background_color or brand.role("surface_primary")
+    frame = Image.new("RGB", (profile.width, profile.height), resolve_rgb(background, brand))
 
     if card.base_media is not None:
         _paste_fitted(frame, card.base_media, card.fit_mode)

@@ -746,3 +746,83 @@ and the two contrast warnings every comparison card used to carry are gone — n
 by lowering a threshold but by no longer making the accent a surface. The base
 palette values are untouched and remain provisional (M-16): this constrains how
 the existing colours combine, and changes none of them.
+
+## D-025 — The palette is a named mapping with semantic roles, not fixed fields
+
+**Date:** 2026-12-04 · **Status:** accepted · **Milestone:** M0.3.2
+**Supersedes:** the provisional palette M0.1 proposed (kept at
+`channels/polymation-classic/`) · **Extends:** D-024
+
+The project owner rejected the previous artistic direction — the colours were
+dull, the presentation uninteresting, and it read as an academic documentary
+rather than entertainment for gamers and anime fans — and approved a new
+palette and tagline.
+
+Implementing that revealed the real problem. `ColorPalette` declared
+`crt_amber`, `deep_indigo`, `parchment_cream` and `vermilion` as **model
+fields**, so one channel's palette was baked into the schema: a second brand was
+inexpressible, replacing the first meant a schema change, and 134 references
+across 29 files named colours directly. That directly contradicts
+`COMMERCIAL_READINESS.md` R2, which requires a future customer to bring their
+own colours without inheriting Polymation's.
+
+**Accepted:** two changes, together.
+
+1. **The palette is a mapping.** `ColorPalette.colors` is `dict[str, str]`;
+   names belong to the channel and mean nothing to the code.
+2. **Templates ask for roles.** `brand.color_roles` maps seven roles
+   (`surface_primary`, `surface_alt`, `text_primary`, `text_secondary`, and
+   three accents) to colour names, validated at load. No module under `src/`
+   names a brand colour any more.
+
+Everything else is **derived by measurement**: which colours may carry text,
+which are decoration, which accents work on which surface. D-024 wrote that
+classification by hand; it is now computed, and on the old palette the
+computation reproduces the hand-written answer exactly — vermilion decorative,
+the other three text-bearing — which is the evidence that deriving it was safe.
+
+**Consequence.** A rebrand is a YAML change. The approved palette turns out to
+have **no decorative-only colour at all**: every entry can carry comfortable
+text in some pairing, where the old palette had one that could not carry text
+against anything (vermilion, best case 3.79:1). The deprecated channel still
+loads and renders, so pre-M0.3.2 renders remain reproducible. Schema defaults
+that referenced a palette entry became literals, because a brand-agnostic
+schema cannot have a default naming one channel's colour.
+
+## D-026 — Imagery-first composition: gradient scrims and veils
+
+**Date:** 2026-12-04 · **Status:** accepted · **Milestone:** M0.3.2
+
+The owner's feedback was that the slides lacked imagery and the presentation was
+uninteresting. The templates could not have fixed that: every one assumed text
+was the primary element, and the only tool for putting text over media was a
+flat opaque panel — a box around the caption, which is precisely the corporate
+slide aesthetic being rejected.
+
+**Accepted:** two primitives, with different guarantees.
+
+A **scrim** is a full-frame colour panel with an eased alpha ramp
+(`GradientDirection`, `text.GRADIENT_EASE`). It protects text anchored low while
+leaving the top of the subject untouched. Full-frame and centre-anchored, not
+sized to its fade: an overlay anchors inside the *safe area*, so a
+bottom-anchored scrim stops short of the frame edge and leaves a bright
+unprotected band — the same mistake as D-022's pillarbox panels, and found the
+same way, by rendering a card over imagery and looking at it.
+
+A **veil** is a flat full-frame dim, for templates whose text is centred. A
+bottom-up gradient protects the bottom of the frame, and centred text is not
+there — which is exactly what the quote, chapter and closing cards did on their
+first render over imagery.
+
+**The veil carries a guarantee the scrim does not.**
+`guaranteed_contrast_over_veil` computes contrast against the *brightest image
+possible*, so a veil of known colour and opacity has a floor every darker image
+beats. At 0.68 over this brand's surface, white text is guaranteed **6.4:1
+against any imagery whatsoever**. This is the first time anything in the project
+could promise contrast over unknown media; gap M-20 shrinks from "unverifiable"
+to "unverifiable unless veiled".
+
+**Consequence.** Templates accept imagery and compose over it. Anchoring text
+low with a gradient is still the better composition where content allows,
+because it leaves more of the image visible — the guarantee is the reason to
+veil, not a reason to prefer veiling.

@@ -1,34 +1,63 @@
-# Polymation channel brand configuration.
+# Polymation brand configuration.
 #
-# PROVISIONAL. The palette and wordmark are a working starting point, not
-# approved final production artwork. `provisional: true` is surfaced by the CLI
-# so that no render can imply brand sign-off.
+# The palette, tagline and direction here were approved by the project owner in
+# M0.3.2, replacing the provisional set M0.1 proposed. The previous palette is
+# preserved as a deprecated channel at `channels/polymation-classic/` so older
+# renders remain reproducible; see docs/DECISIONS.md D-025.
 #
-# Typography IS resolved as of M0.3: all three families below are vendored under
-# src/polymation/branding/fonts/ under the SIL Open Font License 1.1, so they
-# render for real rather than being substituted. See docs/DECISIONS.md D-020.
-schema_version: "1.0"
+# Typography is resolved and vendored (D-020, D-023). The wordmark is set type —
+# the channel name and tagline in the brand's own faces — and stands in until
+# the owner commissions artwork. Final logo design is explicitly not an agent
+# deliverable.
+
+schema_version: '1.0'
 channel_id: polymation
+
+# The palette is approved. The *wordmark* is not: it is set type standing in for
+# artwork, which is why this is still true.
 provisional: true
 
 name: Polymation
-tagline: Where pixels meet animation.
+tagline: Games • Anime • Nerd Culture
 language: en
 
 palette:
-  crt_amber: "#DDA34B"
-  deep_indigo: "#191D38"
-  parchment_cream: "#EFE3CB"
-  vermilion: "#C94436"
+  # Names belong to the channel; code never refers to a colour by name. The
+  # five approved values, exactly as supplied, plus white as the neutral text
+  # colour the approval permits.
+  colors:
+    arcade_purple: '#8155F5'
+    electric_cyan: '#28DEF4'
+    anime_pink: '#FF4F92'
+    power_yellow: '#FFD447'
+    midnight_black: '#14112B'
+    white: '#FFFFFF'
+
+# Which colour fills which role. Templates ask for roles, so a rebrand — or a
+# future customer's own palette — is a change here and nowhere else.
+#
+# The assignment is measured, not chosen by taste alone. On midnight black:
+# white 18.34:1, power yellow 12.89:1, electric cyan 11.22:1, anime pink
+# 5.93:1 — all comfortable. Arcade purple is 3.98:1 on black, above the floor
+# but under the 4.5:1 target, so it is a *surface* carrying white text
+# (4.61:1) rather than text itself.
+color_roles:
+  surface_primary: midnight_black
+  surface_alt: arcade_purple
+  text_primary: white
+  text_secondary: electric_cyan
+  accent_primary: anime_pink
+  accent_secondary: electric_cyan
+  accent_tertiary: power_yellow
 
 typography:
-  primary_direction: clean geometric sans-serif
-  secondary_direction: subtle serif or pixel-inspired accents
+  primary_direction: bold geometric sans, set tight and large
+  secondary_direction: serif for quoted material, pixel face for arcade accents
   # Each family is vendored and SIL OFL 1.1 licensed. `role` is what templates
   # ask for, so rebranding is a change here rather than in code:
   #   primary   - titles, body, lower thirds, captions
   #   secondary - quoted material, which the serif distinguishes typographically
-  #   accent    - small uppercase labels and eyebrows
+  #   accent    - small uppercase labels, arcade-style eyebrows and callouts
   #
   # `japanese_family` is the face that draws Japanese runs for the role. The
   # pairing is a register judgement, which is why it lives here: Noto Sans JP

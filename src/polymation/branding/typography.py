@@ -131,27 +131,45 @@ class TypeSpec:
         return max(0, round(self.size_px(frame_height) * self.line_spacing))
 
 
-#: The channel's type scale. Ratios chosen so roles are clearly distinct at
-#: 1080p and still legible at 540p: a caption at 0.0315 is 34px at 1080 and
-#: 17px at 540, which is the practical floor for burned-in text.
+#: The channel's type scale.
+#:
+#: **Rescaled in M0.3.2.** The owner rejected the previous direction as dull and
+#: restrained, and the type was a large part of why: a title at 0.072 of frame
+#: height is a conference-slide heading, not an entertainment title. Titles are
+#: now 0.112 — roughly 55% larger — set bold rather than medium and tracked
+#: tight, so a card reads as a statement instead of a caption.
+#:
+#: Supporting roles grew less, which widens the *contrast* between a title and
+#: everything around it. That hierarchy is what makes a composition feel
+#: confident; scaling everything equally would just produce a crowded slide.
+#:
+#: Ratios still keep roles distinct at 1080p and legible at 540p: a caption at
+#: 0.0340 is 37px at 1080 and 18px at 540, above the 2.2% floor.
 TYPE_SCALE: dict[TypeRole, TypeSpec] = {
+    # Set type standing in for artwork, so deliberately large and tightly
+    # tracked rather than decorated.
     TypeRole.WORDMARK: TypeSpec(
-        TypeRole.WORDMARK, 0.1300, Weight.BOLD, "primary", 0.20, 0.04, uppercase=True
+        TypeRole.WORDMARK, 0.1550, Weight.BOLD, "primary", 0.18, -0.01, uppercase=True
     ),
-    TypeRole.TITLE: TypeSpec(TypeRole.TITLE, 0.0720, Weight.MEDIUM, "primary", 0.28),
-    TypeRole.SUBTITLE: TypeSpec(TypeRole.SUBTITLE, 0.0420, Weight.REGULAR, "primary", 0.32),
-    TypeRole.LOWER_THIRD: TypeSpec(TypeRole.LOWER_THIRD, 0.0440, Weight.MEDIUM, "primary", 0.26),
+    # Bold, not medium: the single biggest change in this scale.
+    TypeRole.TITLE: TypeSpec(TypeRole.TITLE, 0.1120, Weight.BOLD, "primary", 0.20, -0.015),
+    TypeRole.SUBTITLE: TypeSpec(TypeRole.SUBTITLE, 0.0480, Weight.MEDIUM, "primary", 0.30),
+    TypeRole.LOWER_THIRD: TypeSpec(TypeRole.LOWER_THIRD, 0.0560, Weight.BOLD, "primary", 0.24),
     TypeRole.LOWER_THIRD_SUB: TypeSpec(
-        TypeRole.LOWER_THIRD_SUB, 0.0300, Weight.REGULAR, "primary", 0.30
+        TypeRole.LOWER_THIRD_SUB, 0.0330, Weight.REGULAR, "primary", 0.30
     ),
-    TypeRole.QUOTE: TypeSpec(TypeRole.QUOTE, 0.0540, Weight.REGULAR, "secondary", 0.34),
-    TypeRole.ATTRIBUTION: TypeSpec(TypeRole.ATTRIBUTION, 0.0300, Weight.MEDIUM, "primary", 0.30),
-    TypeRole.BODY: TypeSpec(TypeRole.BODY, 0.0360, Weight.REGULAR, "primary", 0.38),
+    # Quotes stay serif and stay restrained: a pull quote that shouts competes
+    # with the words in it.
+    TypeRole.QUOTE: TypeSpec(TypeRole.QUOTE, 0.0640, Weight.REGULAR, "secondary", 0.32),
+    TypeRole.ATTRIBUTION: TypeSpec(TypeRole.ATTRIBUTION, 0.0320, Weight.MEDIUM, "primary", 0.30),
+    TypeRole.BODY: TypeSpec(TypeRole.BODY, 0.0380, Weight.REGULAR, "primary", 0.38),
+    # Labels are the arcade element: pixel face, wide tracking, uppercase, and
+    # big enough to read as a graphic rather than as small print.
     TypeRole.LABEL: TypeSpec(
-        TypeRole.LABEL, 0.0260, Weight.BOLD, "accent", 0.30, 0.06, uppercase=True
+        TypeRole.LABEL, 0.0320, Weight.BOLD, "accent", 0.30, 0.10, uppercase=True
     ),
-    TypeRole.CAPTION: TypeSpec(TypeRole.CAPTION, 0.0315, Weight.REGULAR, "primary", 0.30),
-    TypeRole.FOOTNOTE: TypeSpec(TypeRole.FOOTNOTE, 0.0240, Weight.REGULAR, "primary", 0.32),
+    TypeRole.CAPTION: TypeSpec(TypeRole.CAPTION, 0.0340, Weight.REGULAR, "primary", 0.30),
+    TypeRole.FOOTNOTE: TypeSpec(TypeRole.FOOTNOTE, 0.0250, Weight.REGULAR, "primary", 0.32),
 }
 
 
@@ -365,7 +383,7 @@ def measure_role(
     frame_width: int,
     frame_height: int,
     max_width_fraction: float,
-    padding_fraction: float = 0.40,
+    padding_fraction: float = 0.16,
 ) -> TextMetrics:
     """Measure how large ``text`` will render for ``role``.
 
@@ -374,6 +392,10 @@ def measure_role(
     twice as tall as the scale implies, and a fixed gap sized for one line puts
     the subtitle through the middle of it — which is exactly the defect this
     replaced.
+
+    ``padding_fraction`` must match what the template puts on the style, or the
+    stack is positioned from a box of the wrong height. Both default to 0.16
+    since M0.3.2; see ``templates.TEXT_PADDING_FRACTION`` for why it changed.
 
     Uses the renderer's own wrapping and metrics — including the mixed-script
     path — so the measurement matches what is drawn. A Japanese title wraps by

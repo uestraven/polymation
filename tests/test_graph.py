@@ -109,12 +109,12 @@ def test_the_distortion_guard_actually_detects_a_stretch() -> None:
 
 
 def test_contain_pads_with_the_background_colour(channel: ChannelConfig) -> None:
-    shot = make_shot(fit_mode=ShotFitMode.CONTAIN, background_color="palette:deep_indigo")
+    shot = make_shot(fit_mode=ShotFitMode.CONTAIN, background_color="palette:midnight_black")
     chain = ",".join(fit_filters(shot, FINAL_PROFILE, channel.brand))
 
     assert "force_original_aspect_ratio=decrease" in chain
     assert "pad=1920:1080:(ow-iw)/2:(oh-ih)/2" in chain
-    assert "color=0x191D38" in chain
+    assert "color=0x14112B" in chain
     assert "crop=" not in chain
 
 

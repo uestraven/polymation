@@ -34,15 +34,15 @@ from polymation.branding.showcase import (
     showcase_annotations,
 )
 from polymation.branding.surfaces import (
-    DECORATIVE_ONLY,
-    TEXT_BEARING,
     Surface,
+    decorative_only,
     is_decorative_only,
     is_text_bearing,
     pairing_permitted,
     panel_surface,
     scheme_for,
     surface_of,
+    text_bearing,
 )
 from polymation.branding.typography import TypeRole, measure_role
 from polymation.config.channel import ChannelConfig
@@ -80,41 +80,72 @@ def test_every_surface_is_comfortable(channel: ChannelConfig) -> None:
         assert scheme.comfortable, f"{surface}: {scheme.to_dict()}"
 
 
-def test_there_is_no_vermilion_surface() -> None:
-    """The fix for M0.3's two contrast warnings, as a rule rather than a tweak."""
-    assert "vermilion" in DECORATIVE_ONLY
-    assert "vermilion" not in TEXT_BEARING
-    assert not is_text_bearing("palette:vermilion")
-    assert is_decorative_only("palette:vermilion")
-    assert surface_of("palette:vermilion") is None
+def test_the_approved_palette_has_no_unusable_colour(channel: ChannelConfig) -> None:
+    """A measured improvement over the palette the owner rejected.
+
+    The old palette had a colour that could not carry comfortable text against
+    anything (vermilion, best case 3.79:1), so it was decoration only. Every
+    colour in the approved palette can bear text in some pairing, which is why
+    the templates no longer need a decorative-only category to route around.
+    """
+    assert decorative_only(channel.brand) == frozenset()
+    assert text_bearing(channel.brand) == frozenset(channel.brand.palette.names)
+    for name in channel.brand.palette.names:
+        assert is_text_bearing(f"palette:{name}", channel.brand)
+        assert not is_decorative_only(f"palette:{name}", channel.brand)
 
 
-def test_vermilion_is_still_the_accent(channel: ChannelConfig) -> None:
-    """Barred from carrying text, not from the palette."""
+def test_the_deprecated_palette_still_classifies_its_accent_as_decoration(
+    workspace: object,
+) -> None:
+    """The derivation reproduces D-024's hand-written conclusion.
+
+    That conclusion was written by hand in M0.3.1 and is now derived by
+    measurement. Checking it against the old palette is the evidence that
+    deriving it was safe rather than merely tidier.
+    """
+    from polymation.config.channel import load_channel_config
+    from polymation.config.paths import Workspace
+
+    classic = load_channel_config(workspace, "polymation-classic").brand  # type: ignore[arg-type]
+    assert decorative_only(classic) == frozenset({"vermilion"})
+    assert is_decorative_only("palette:vermilion", classic)
+    del Workspace
+
+
+def test_every_surface_names_an_accent(channel: ChannelConfig) -> None:
+    """A surface with no comfortable accent must still report one, not crash.
+
+    The alt surface genuinely has none: no accent reaches 4.5:1 on arcade
+    purple. It falls back to the primary text colour rather than offering a
+    colour that does not work.
+    """
     for surface in Surface:
-        assert scheme_for(surface, channel.brand).accent == "palette:vermilion"
+        scheme = scheme_for(surface, channel.brand)
+        assert scheme.accent
+        if not scheme.accents:
+            assert scheme.accent == scheme.primary_text
 
 
-def test_amber_on_parchment_is_forbidden_by_role_and_by_measurement(
+def test_a_colour_is_never_permitted_on_itself(channel: ChannelConfig) -> None:
+    for name in channel.brand.palette.names:
+        spec = f"palette:{name}"
+        assert not pairing_permitted(spec, spec, channel.brand)
+
+
+def test_a_panel_surface_always_differs_from_its_background(
     channel: ChannelConfig,
 ) -> None:
-    from polymation.branding.legibility import check_contrast
-
-    assert not pairing_permitted("palette:crt_amber", "palette:parchment_cream")
-    measured = check_contrast("palette:crt_amber", "palette:parchment_cream", channel.brand)
-    assert not measured.legible
-    assert measured.ratio < 2.0
+    for surface in Surface:
+        background = scheme_for(surface, channel.brand).background
+        assert panel_surface(background, channel.brand) is not surface_of(background, channel.brand)
 
 
-def test_a_panel_surface_always_differs_from_its_background() -> None:
-    for name in TEXT_BEARING:
-        surface = panel_surface(f"palette:{name}")
-        assert surface_of(f"palette:{name}") is not surface
-
-
-def test_a_non_palette_background_gets_the_safest_panel() -> None:
-    """Over a photograph, the highest-contrast surface is the right default."""
-    assert panel_surface("#7F7F7F") is Surface.DARK
+def test_a_non_palette_background_gets_a_panel_surface(
+    channel: ChannelConfig,
+) -> None:
+    """Over a photograph, any declared surface is better than none."""
+    assert panel_surface("#7F7F7F", channel.brand) in set(Surface)
 
 
 # --- T02 archival showcase ----------------------------------------------------
@@ -176,7 +207,7 @@ def test_branded_pillarboxing_is_the_background_not_a_panel(channel: ChannelConf
     plain = T.archival_showcase(
         channel.brand, span=SPAN, source_width=640, source_height=480, pillarbox=False
     )
-    assert branded.pillarbox_color == "palette:deep_indigo"
+    assert branded.pillarbox_color == channel.brand.role("surface_primary")
     assert plain.pillarbox_color == "#000000"
     for overlay in branded.overlays:
         if overlay.kind is OverlayKind.COLOR_PANEL:
@@ -465,9 +496,8 @@ def test_the_annotation_layer_draws_in_the_accent_colour(
         frame_height=1080,
         destination=destination,
     )
-    expected = tuple(
-        int(channel.brand.palette.vermilion[index : index + 2], 16) for index in (1, 3, 5)
-    )
+    accent = channel.brand.role_hex("accent_primary")
+    expected = tuple(int(accent[index : index + 2], 16) for index in (1, 3, 5))
     with Image.open(destination) as layer:
         colours = {colour for _, colour in layer.convert("RGB").getcolors(maxcolors=1 << 20) or []}
     assert expected in colours, "the accent colour is not in the layer"
@@ -568,7 +598,10 @@ def test_the_opening_carries_pillar_release_and_source(channel: ChannelConfig) -
         source_label="Author's capture",
     )
     identifiers = [o.overlay_id for o in result.overlays]
+    # The accent bar comes first: a graphic element above the stack, added in
+    # M0.3.2 so the opening reads as a composition rather than a text block.
     assert identifiers == [
+        "title-bar",
         "title-eyebrow",
         "title-title",
         "title-subtitle",
@@ -608,11 +641,13 @@ def test_the_opening_can_sit_over_media_with_a_scrim(channel: ChannelConfig) -> 
 def test_a_long_title_never_collides_with_what_is_below_it(
     title: str, channel: ChannelConfig
 ) -> None:
-    """The M0.3 defect, re-asserted for Japanese and mixed scripts.
+    """The M0.3 defect, re-asserted for the M0.3.2 bottom-anchored opening.
 
-    A Japanese title wraps by character and sits on different metrics, so a
-    stack that measured only the Latin face would overlap again — differently,
-    and only for the content this channel most needs.
+    The stack moved from centre-anchored to bottom-anchored and the type grew
+    55%, so the arithmetic that proves non-collision had to be re-derived
+    rather than relaxed. A bottom-anchored overlay is placed by its own bottom
+    edge, which is exactly the subtlety that drew the eyebrow through the title
+    while this was being built.
     """
     result = T.title_card(
         channel.brand,
@@ -621,29 +656,35 @@ def test_a_long_title_never_collides_with_what_is_below_it(
         subtitle="Structure, pacing and the shape of a journey",
         pillar="Story & World Deep Dive",
     )
-    boxes = {}
+    roles = {
+        "title-eyebrow": TypeRole.LABEL,
+        "title-title": TypeRole.TITLE,
+        "title-subtitle": TypeRole.SUBTITLE,
+    }
+    safe_bottom = 1080 - round(1080 * 0.05)
+
+    boxes: dict[str, tuple[float, float]] = {}
     for overlay in result.overlays:
-        if not overlay.is_text or overlay.text is None:
+        if overlay.overlay_id not in roles or overlay.text is None:
             continue
-        role = {
-            "title-eyebrow": TypeRole.LABEL,
-            "title-title": TypeRole.TITLE,
-            "title-subtitle": TypeRole.SUBTITLE,
-        }[overlay.overlay_id]
         metrics = measure_role(
             channel.brand,
-            role,
+            roles[overlay.overlay_id],
             overlay.text,
             frame_width=1920,
             frame_height=1080,
             max_width_fraction=overlay.style.max_width_fraction,
         )
-        centre = 1080 // 2 + overlay.offset_y_px
-        boxes[overlay.overlay_id] = (centre - metrics.height / 2, centre + metrics.height / 2)
+        bottom = safe_bottom + overlay.offset_y_px
+        boxes[overlay.overlay_id] = (bottom - metrics.height, bottom)
 
+    assert len(boxes) == 3, boxes
     ordered = [boxes["title-eyebrow"], boxes["title-title"], boxes["title-subtitle"]]
     for upper, lower in pairwise(ordered):
         assert upper[1] <= lower[0] + 1, f"{upper} overlaps {lower} for {title!r}"
+
+    # And the whole stack stays inside the frame.
+    assert ordered[0][0] >= 0, f"the stack runs off the top for {title!r}"
 
 
 def test_a_long_quotation_wraps_without_an_error(channel: ChannelConfig) -> None:

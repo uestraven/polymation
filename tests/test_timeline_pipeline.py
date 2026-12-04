@@ -49,7 +49,7 @@ def still(tmp_path: Path) -> Path:
     """An original 4:3 still."""
     path = tmp_path / "sources" / "still-4x3.png"
     path.parent.mkdir(parents=True, exist_ok=True)
-    Image.new("RGB", (640, 480), (25, 29, 56)).save(path)
+    Image.new("RGB", (640, 480), (20, 17, 43)).save(path)
     return path
 
 

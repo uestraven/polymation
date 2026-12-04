@@ -37,7 +37,9 @@ OUTPUT_AUDIO_SAMPLE_RATE = 48_000
 OUTPUT_AUDIO_CHANNELS = 2
 
 #: Palette colour used to fill letterbox/pillarbox bars.
-PADDING_COLOUR_NAME = "deep_indigo"
+#: Colour role used to pad a frame when fitting. A role, not a colour name,
+#: so any channel's palette works.
+PADDING_COLOUR_ROLE = "surface_primary"
 
 
 @dataclass(frozen=True)
@@ -205,7 +207,7 @@ def render_project(
     destination.parent.mkdir(parents=True, exist_ok=True)
 
     total_duration = sum(shot.duration_seconds for shot in shots)
-    pad_colour = brand.palette.as_ffmpeg_color(PADDING_COLOUR_NAME)
+    pad_colour = brand.palette.as_ffmpeg_color(brand.color_roles[PADDING_COLOUR_ROLE])
 
     arguments: list[str] = [
         "-nostdin",

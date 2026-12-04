@@ -37,7 +37,7 @@ from polymation.branding.showcase import (
     showcase_annotations,
 )
 from polymation.branding.surfaces import Surface, scheme_for
-from polymation.config.channel import ChannelConfig
+from polymation.config.channel import ChannelBrand, ChannelConfig
 from polymation.config.paths import Workspace
 from polymation.errors import ProjectExistsError, RenderError
 from polymation.media.importer import import_asset
@@ -180,8 +180,8 @@ def _textured_panel(path: Path, channel: ChannelConfig) -> Path:
     contrast problem invisible.
     """
     brand = channel.brand
-    background = resolve_rgb("palette:deep_indigo", brand)
-    accent = resolve_rgb("palette:crt_amber", brand)
+    background = resolve_rgb(brand.role("surface_primary"), brand)
+    accent = resolve_rgb(brand.role("accent_tertiary"), brand)
 
     image = Image.new("RGB", (PANEL_WIDTH, PANEL_HEIGHT), background)
     draw = ImageDraw.Draw(image)
@@ -202,8 +202,8 @@ def generate_showcase_assets(workspace: Workspace, channel: ChannelConfig) -> di
     fixtures.mkdir(parents=True, exist_ok=True)
 
     brand = channel.brand
-    dark = scheme_for(Surface.DARK, brand)
-    light = scheme_for(Surface.LIGHT, brand)
+    dark = scheme_for(Surface.PRIMARY, brand)
+    light = scheme_for(Surface.ALT, brand)
 
     produced: dict[str, Path] = {
         "card_dark": _flat_panel(fixtures / "card-dark.png", resolve_rgb(dark.background, brand)),
@@ -242,15 +242,17 @@ def _annotation_layer(path: Path, channel: ChannelConfig) -> Path:
 #: a parchment panel, so the quote rendered cream-on-cream and was all but
 #: invisible. Every contrast check passed, because every check was asked about
 #: the background the template declared rather than the one it got.
+#: Keyed by colour *role*, not colour name, so a rebrand needs no change here.
 BACKING_PANELS: dict[str, str] = {
-    "palette:deep_indigo": "card_dark",
-    "palette:parchment_cream": "card_light",
+    "surface_primary": "card_dark",
+    "surface_alt": "card_light",
 }
 
 
-def backing_asset(result: T.TemplateResult, asset_ids: dict[str, str]) -> str:
+def backing_asset(result: T.TemplateResult, asset_ids: dict[str, str], brand: ChannelBrand) -> str:
     """The asset id of the panel a card's declared background requires."""
-    name = BACKING_PANELS.get(result.background_color)
+    by_spec = {brand.role(role): panel for role, panel in BACKING_PANELS.items()}
+    name = by_spec.get(result.background_color)
     if name is None:
         raise RenderError(
             f"template {result.template.value!r} declares background "
@@ -375,7 +377,7 @@ def build_showcase_scenes(channel: ChannelConfig, asset_ids: dict[str, str]) -> 
         TimelineScene(
             scene_id="scene-04",
             order=3,
-            shots=[_shot("scene-04", backing_asset(comparison, asset_ids))],
+            shots=[_shot("scene-04", backing_asset(comparison, asset_ids, brand))],
             overlays=_rebase(comparison.overlays, "scene-04"),
         )
     )
@@ -398,7 +400,7 @@ def build_showcase_scenes(channel: ChannelConfig, asset_ids: dict[str, str]) -> 
         TimelineScene(
             scene_id="scene-05",
             order=4,
-            shots=[_shot("scene-05", backing_asset(timeline_card, asset_ids))],
+            shots=[_shot("scene-05", backing_asset(timeline_card, asset_ids, brand))],
             overlays=_rebase(timeline_card.overlays, "scene-05"),
         )
     )
@@ -445,13 +447,13 @@ def build_showcase_scenes(channel: ChannelConfig, asset_ids: dict[str, str]) -> 
         # template picks indigo text for parchment rather than the caller
         # guessing. This is the parameter whose absence produced the
         # cream-on-cream quotation described at BACKING_PANELS.
-        panel="palette:parchment_cream",
+        panel=brand.role("surface_alt"),
     )
     scenes.append(
         TimelineScene(
             scene_id="scene-07",
             order=6,
-            shots=[_shot("scene-07", backing_asset(quotation, asset_ids))],
+            shots=[_shot("scene-07", backing_asset(quotation, asset_ids, brand))],
             overlays=_rebase(quotation.overlays, "scene-07"),
         )
     )
@@ -469,7 +471,7 @@ def build_showcase_scenes(channel: ChannelConfig, asset_ids: dict[str, str]) -> 
         TimelineScene(
             scene_id="scene-08",
             order=7,
-            shots=[_shot("scene-08", backing_asset(chapter, asset_ids))],
+            shots=[_shot("scene-08", backing_asset(chapter, asset_ids, brand))],
             overlays=_rebase(chapter.overlays, "scene-08"),
         )
     )
@@ -505,7 +507,7 @@ def build_showcase_scenes(channel: ChannelConfig, asset_ids: dict[str, str]) -> 
         TimelineScene(
             scene_id="scene-10",
             order=9,
-            shots=[_shot("scene-10", backing_asset(closing, asset_ids))],
+            shots=[_shot("scene-10", backing_asset(closing, asset_ids, brand))],
             overlays=_rebase(closing.overlays, "scene-10"),
             transition_out=Transition(kind=TransitionKind.FADE_TO_BLACK, duration_frames=36),
         )

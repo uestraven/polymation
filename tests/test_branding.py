@@ -48,6 +48,7 @@ from polymation.branding.typography import (
     vendored_path,
 )
 from polymation.config.channel import ChannelConfig
+from polymation.schemas.timeline import Anchor, TextAlign
 from polymation.schemas.timing import FrameSpan
 from polymation.validation.findings import Severity
 
@@ -292,8 +293,8 @@ def test_contrast_endpoints() -> None:
 
 
 def test_contrast_is_symmetric() -> None:
-    first = contrast_ratio((25, 29, 56), (239, 227, 203))
-    second = contrast_ratio((239, 227, 203), (25, 29, 56))
+    first = contrast_ratio((20, 17, 43), (255, 255, 255))
+    second = contrast_ratio((255, 255, 255), (20, 17, 43))
     assert first == pytest.approx(second)
 
 
@@ -311,11 +312,9 @@ def test_blending_rejects_an_out_of_range_opacity() -> None:
 
 def test_a_translucent_panel_lowers_measured_contrast(channel: ChannelConfig) -> None:
     """Contrast must be measured against the blend, not the panel's own colour."""
-    opaque = check_contrast(
-        "palette:parchment_cream", "#FFFFFF", channel.brand, background_opacity=1.0
-    )
+    opaque = check_contrast("palette:white", "#FFFFFF", channel.brand, background_opacity=1.0)
     translucent = check_contrast(
-        "palette:parchment_cream",
+        "palette:white",
         "#FFFFFF",
         channel.brand,
         background_opacity=0.2,
@@ -325,22 +324,20 @@ def test_a_translucent_panel_lowers_measured_contrast(channel: ChannelConfig) ->
 
 
 def test_known_brand_pairs(channel: ChannelConfig) -> None:
-    cream_on_indigo = check_contrast(
-        "palette:parchment_cream", "palette:deep_indigo", channel.brand
-    )
+    cream_on_indigo = check_contrast("palette:white", "palette:midnight_black", channel.brand)
     assert cream_on_indigo.ratio > 12.0
     assert cream_on_indigo.legible and cream_on_indigo.comfortable
 
     # A real limitation of the provisional palette, recorded as a test so a
     # future palette change is measured against it.
-    amber_on_cream = check_contrast("palette:crt_amber", "palette:parchment_cream", channel.brand)
+    amber_on_cream = check_contrast("palette:power_yellow", "palette:white", channel.brand)
     assert not amber_on_cream.legible
 
 
 def test_the_best_text_colour_is_actually_the_best(channel: ChannelConfig) -> None:
-    for background in ("palette:deep_indigo", "palette:vermilion", "palette:crt_amber"):
+    for background in ("palette:midnight_black", "palette:anime_pink", "palette:power_yellow"):
         chosen, check = best_text_colour_for(background, channel.brand)
-        names = sorted(type(channel.brand.palette).model_fields)
+        names = channel.brand.palette.names
         ratios = [
             check_contrast(f"palette:{name}", background, channel.brand).ratio for name in names
         ]
@@ -349,15 +346,15 @@ def test_the_best_text_colour_is_actually_the_best(channel: ChannelConfig) -> No
 
 
 def test_palette_extremes(channel: ChannelConfig) -> None:
-    assert darkest_palette_colour(channel.brand) == (25, 29, 56)
-    assert lightest_palette_colour(channel.brand) == (239, 227, 203)
+    assert darkest_palette_colour(channel.brand) == (20, 17, 43)
+    assert lightest_palette_colour(channel.brand) == (255, 255, 255)
 
 
 # --- legibility findings ------------------------------------------------------
 
 
 def test_legible_text_produces_no_findings(channel: ChannelConfig) -> None:
-    contrast = check_contrast("palette:parchment_cream", "palette:deep_indigo", channel.brand)
+    contrast = check_contrast("palette:white", "palette:midnight_black", channel.brand)
     assert (
         check_text_legibility(
             identifier="ok",
@@ -385,7 +382,7 @@ def test_text_below_the_size_floor_is_an_error() -> None:
 
 
 def test_text_below_the_contrast_floor_is_an_error(channel: ChannelConfig) -> None:
-    contrast = check_contrast("palette:crt_amber", "palette:parchment_cream", channel.brand)
+    contrast = check_contrast("palette:power_yellow", "palette:white", channel.brand)
     findings = check_text_legibility(
         identifier="washed",
         text="x",
@@ -398,8 +395,15 @@ def test_text_below_the_contrast_floor_is_an_error(channel: ChannelConfig) -> No
 
 
 def test_contrast_between_floor_and_target_is_a_warning(channel: ChannelConfig) -> None:
-    contrast = check_contrast("palette:vermilion", "palette:deep_indigo", channel.brand)
-    assert MIN_CONTRAST_RATIO <= contrast.ratio < TARGET_CONTRAST_RATIO
+    """Built from literal hex, not from the palette.
+
+    The approved palette has no pair that lands in the 3.0-4.5 band against its
+    own surfaces — which is a property of the palette worth having, and made
+    this test unbuildable from brand colours. Literals keep it a test of the
+    *threshold logic*, which is what it is for.
+    """
+    contrast = check_contrast("#6A6A6A", "#14112B", channel.brand)
+    assert MIN_CONTRAST_RATIO <= contrast.ratio < TARGET_CONTRAST_RATIO, contrast.ratio
     findings = check_text_legibility(
         identifier="dim",
         text="x",
@@ -558,10 +562,25 @@ def test_a_wrapped_title_does_not_collide_with_its_subtitle(
     )
     assert title_metrics.lines >= 2, "the fixture title must wrap for this to mean anything"
 
-    # Both are MIDDLE_CENTER-anchored, so offsets are to each block's centre.
-    title_bottom = title.offset_y_px + title_metrics.height // 2
-    assert subtitle.offset_y_px > title_bottom, (
-        f"subtitle centre {subtitle.offset_y_px} is not below title bottom {title_bottom}"
+    # Bottom-anchored since M0.3.2: `offset_y_px` is negative and places each
+    # block's *bottom* edge relative to the safe-area floor. So the title's top
+    # must sit above the subtitle's top, and their boxes must not overlap.
+    title_top = title.offset_y_px - title_metrics.height
+    assert title.offset_y_px <= subtitle.offset_y_px - 0, (
+        f"title bottom {title.offset_y_px} is not above subtitle bottom {subtitle.offset_y_px}"
+    )
+    subtitle_metrics = measure_role(
+        channel.brand,
+        TypeRole.SUBTITLE,
+        subtitle.text or "",
+        frame_width=1920,
+        frame_height=1080,
+        max_width_fraction=subtitle.style.max_width_fraction,
+    )
+    subtitle_top = subtitle.offset_y_px - subtitle_metrics.height
+    assert title.offset_y_px <= subtitle_top + 1, (
+        f"title box [{title_top}, {title.offset_y_px}] overlaps subtitle box "
+        f"[{subtitle_top}, {subtitle.offset_y_px}]"
     )
 
 
@@ -569,15 +588,31 @@ def test_a_single_line_title_still_stacks(channel: ChannelConfig) -> None:
     result = T.title_card(channel.brand, title="Short", subtitle="Also short", span=SPAN)
     title = next(o for o in result.overlays if o.overlay_id.endswith("-title"))
     subtitle = next(o for o in result.overlays if o.overlay_id.endswith("-subtitle"))
+    # Bottom-anchored: the subtitle sits lower, so its offset is nearer zero.
     assert subtitle.offset_y_px > title.offset_y_px
 
 
-def test_a_title_card_without_a_subtitle_centres_the_title(
+def test_a_title_card_with_only_a_title_anchors_it_to_the_lower_left(
     channel: ChannelConfig,
 ) -> None:
+    """The opening no longer centres. Low and left-aligned is the new default.
+
+    Centred type over imagery covers the subject and reads as a corporate title
+    slide; the owner's feedback asked for dynamic composition, so the stack is
+    anchored into a corner and the imagery keeps the rest of the frame.
+    """
     result = T.title_card(channel.brand, title="Short", span=SPAN)
-    assert len(result.overlays) == 1
-    assert result.overlays[0].offset_y_px == pytest.approx(0, abs=2)
+    identifiers = [o.overlay_id for o in result.overlays]
+    assert identifiers == ["title-bar", "title-title"]
+
+    title = result.overlays[1]
+    assert title.anchor is Anchor.BOTTOM_LEFT
+    assert title.style.align is TextAlign.LEFT
+    # Lifted clear of the safe-area floor, not pinned to it.
+    assert -200 < title.offset_y_px < 0
+
+    # The accent bar sits above the title, not on it.
+    assert result.overlays[0].offset_y_px < title.offset_y_px
 
 
 def test_comparison_panels_are_distinguishable_from_the_background(
@@ -589,7 +624,7 @@ def test_comparison_panels_are_distinguishable_from_the_background(
         left_label="Left",
         right_label="Right",
         span=SPAN,
-        background="palette:deep_indigo",
+        background="palette:midnight_black",
     )
     assert "panel_indistinguishable_from_background" not in codes(result.findings)
 
@@ -606,8 +641,8 @@ def test_an_explicitly_invisible_panel_is_reported(channel: ChannelConfig) -> No
         left_label="Left",
         right_label="Right",
         span=SPAN,
-        background="palette:deep_indigo",
-        left_panel="palette:deep_indigo",
+        background="palette:midnight_black",
+        left_panel="palette:midnight_black",
     )
     assert "panel_indistinguishable_from_background" in codes(result.findings)
 
@@ -621,8 +656,8 @@ def test_comparison_sides_get_text_chosen_for_their_own_panel(
         left_label="Left",
         right_label="Right",
         span=SPAN,
-        left_panel="palette:crt_amber",
-        right_panel="palette:deep_indigo",
+        left_panel="palette:power_yellow",
+        right_panel="palette:midnight_black",
     )
     left = next(o for o in result.overlays if o.overlay_id.endswith("-left-label"))
     right = next(o for o in result.overlays if o.overlay_id.endswith("-right-label"))
@@ -638,7 +673,7 @@ def test_a_heading_that_reads_on_the_background_gets_no_panel(
         left_label="L",
         right_label="R",
         span=SPAN,
-        background="palette:deep_indigo",
+        background="palette:midnight_black",
     )
     heading = next(o for o in result.overlays if o.overlay_id.endswith("-heading"))
     assert heading.style.background_color is None

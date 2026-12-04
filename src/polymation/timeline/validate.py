@@ -442,7 +442,23 @@ def _check_overlay_placement(
     offset_x = round(getattr(overlay, "offset_x_px", 0) * scale)
     offset_y = round(getattr(overlay, "offset_y_px", 0) * scale)
 
-    if abs(offset_x) > profile.width // 2 - inset_px_x:
+    # The permitted travel depends on the anchor. A centre-anchored overlay can
+    # move half the frame before it leaves the safe area; an edge-anchored one is
+    # already at the edge, and its offset moves it *inward* across the whole
+    # usable span. Judging both by half the frame warned about every
+    # bottom-anchored stack in the M0.3.2 opening, which sits well inside the
+    # frame — the guard was modelling one anchor and being applied to nine.
+    anchor = getattr(overlay, "anchor", None)
+    anchor_value = getattr(anchor, "value", "") or ""
+    centred_horizontally = "center" in anchor_value and anchor_value != "middle_center"
+    vertical_edge = anchor_value.startswith(("top", "bottom"))
+    horizontal_edge = anchor_value.endswith(("left", "right"))
+
+    limit_x = profile.width - 2 * inset_px_x if horizontal_edge else profile.width // 2 - inset_px_x
+    limit_y = profile.height - 2 * inset_px_y if vertical_edge else profile.height // 2 - inset_px_y
+    del centred_horizontally
+
+    if abs(offset_x) > limit_x:
         report.warning(
             "overlay_outside_safe_area",
             f"Overlay {overlay_id!r} has a horizontal offset of {offset_x}px at "
@@ -450,7 +466,7 @@ def _check_overlay_placement(
             f"{timeline.safe_area_inset:.0%} safe area.",
             location="timeline.json",
         )
-    if abs(offset_y) > profile.height // 2 - inset_px_y:
+    if abs(offset_y) > limit_y:
         report.warning(
             "overlay_outside_safe_area",
             f"Overlay {overlay_id!r} has a vertical offset of {offset_y}px at "

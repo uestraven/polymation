@@ -247,6 +247,17 @@ def _draw_centred_text(
     )
 
 
+def _role_rgb(brand: ChannelBrand, role: str) -> tuple[int, int, int]:
+    """A colour role as an ``(r, g, b)`` tuple.
+
+    Fixtures ask for roles rather than colour names so they render in whatever
+    brand is loaded — including a customer's. Before M0.3.2 they named
+    Polymation's colours directly, which meant the test fixtures only worked
+    for one channel.
+    """
+    return brand.palette.as_rgb(brand.color_roles[role])
+
+
 def generate_title_card(
     path: Path,
     brand: ChannelBrand,
@@ -254,10 +265,10 @@ def generate_title_card(
     primary_font: FontResolution,
     accent_font: FontResolution,
 ) -> Path:
-    """Draw the Polymation title card: indigo field, parchment and amber type."""
-    background = brand.palette.as_rgb("deep_indigo")
-    title_colour = brand.palette.as_rgb("parchment_cream")
-    accent_colour = brand.palette.as_rgb("crt_amber")
+    """Draw the title card: the primary surface, with text and accent type."""
+    background = _role_rgb(brand, "surface_primary")
+    title_colour = _role_rgb(brand, "text_primary")
+    accent_colour = _role_rgb(brand, "accent_secondary")
 
     image = Image.new("RGB", (DEMO_WIDTH, DEMO_HEIGHT), background)
     draw = ImageDraw.Draw(image)
@@ -274,7 +285,7 @@ def generate_title_card(
         fill=title_colour,
     )
 
-    # Thin amber rule beneath the wordmark.
+    # Thin accent rule beneath the wordmark.
     rule_half_width = int(DEMO_WIDTH * 0.19)
     rule_y = int(DEMO_HEIGHT * 0.545)
     draw.rectangle(
@@ -305,12 +316,12 @@ def generate_test_pattern(path: Path, brand: ChannelBrand) -> Path:
     Pixel-art-inspired construction: a coarse checkerboard, palette colour bars,
     concentric frames and centre crosshairs. All geometry, no imagery.
     """
-    indigo = brand.palette.as_rgb("deep_indigo")
-    amber = brand.palette.as_rgb("crt_amber")
-    cream = brand.palette.as_rgb("parchment_cream")
-    vermilion = brand.palette.as_rgb("vermilion")
+    surface = _role_rgb(brand, "surface_primary")
+    accent_warm = _role_rgb(brand, "accent_tertiary")
+    ink = _role_rgb(brand, "text_primary")
+    accent_loud = _role_rgb(brand, "accent_primary")
 
-    image = Image.new("RGB", (TEST_IMAGE_WIDTH, TEST_IMAGE_HEIGHT), indigo)
+    image = Image.new("RGB", (TEST_IMAGE_WIDTH, TEST_IMAGE_HEIGHT), surface)
     draw = ImageDraw.Draw(image)
 
     centre_x = TEST_IMAGE_WIDTH // 2
@@ -322,17 +333,19 @@ def generate_test_pattern(path: Path, brand: ChannelBrand) -> Path:
     for row in range(0, checker_bottom, cell):
         for column in range(0, TEST_IMAGE_WIDTH, cell):
             if ((row // cell) + (column // cell)) % 2 == 0:
-                draw.rectangle([(column, row), (column + cell - 1, row + cell - 1)], fill=amber)
+                draw.rectangle(
+                    [(column, row), (column + cell - 1, row + cell - 1)], fill=accent_warm
+                )
 
     # Band 3 — palette colour bars across the bottom.
     bar_height = 96
     bar_top = TEST_IMAGE_HEIGHT - bar_height
-    bars = (amber, cream, vermilion, indigo)
+    bars = (accent_warm, ink, accent_loud, surface)
     bar_width = TEST_IMAGE_WIDTH // len(bars)
     for index, colour in enumerate(bars):
         right = (index + 1) * bar_width - 1 if index < len(bars) - 1 else TEST_IMAGE_WIDTH - 1
         draw.rectangle([(index * bar_width, bar_top), (right, TEST_IMAGE_HEIGHT - 1)], fill=colour)
-    draw.line([(0, bar_top), (TEST_IMAGE_WIDTH, bar_top)], fill=cream, width=2)
+    draw.line([(0, bar_top), (TEST_IMAGE_WIDTH, bar_top)], fill=ink, width=2)
 
     # Band 2, centre — concentric *squares*. Squares are the useful geometry
     # here: any horizontal or vertical stretch anywhere in the pipeline shows up
@@ -340,7 +353,7 @@ def generate_test_pattern(path: Path, brand: ChannelBrand) -> Path:
     for index, half in enumerate((40, 68, 96)):
         draw.rectangle(
             [(centre_x - half, centre_y - half), (centre_x + half, centre_y + half)],
-            outline=cream if index % 2 == 0 else amber,
+            outline=ink if index % 2 == 0 else accent_warm,
             width=3,
         )
 
@@ -348,12 +361,12 @@ def generate_test_pattern(path: Path, brand: ChannelBrand) -> Path:
     crosshair_half = 120
     draw.line(
         [(centre_x, centre_y - crosshair_half), (centre_x, centre_y + crosshair_half)],
-        fill=vermilion,
+        fill=accent_loud,
         width=2,
     )
     draw.line(
         [(centre_x - crosshair_half, centre_y), (centre_x + crosshair_half, centre_y)],
-        fill=vermilion,
+        fill=accent_loud,
         width=2,
     )
 
@@ -367,17 +380,17 @@ def generate_test_pattern(path: Path, brand: ChannelBrand) -> Path:
     ):
         draw.line(
             [(corner_x, corner_y), (corner_x + step_x * bracket, corner_y)],
-            fill=vermilion,
+            fill=accent_loud,
             width=4,
         )
         draw.line(
             [(corner_x, corner_y), (corner_x, corner_y + step_y * bracket)],
-            fill=vermilion,
+            fill=accent_loud,
             width=4,
         )
 
     # Single outer frame, one pixel in from each edge.
-    draw.rectangle([(1, 1), (TEST_IMAGE_WIDTH - 2, TEST_IMAGE_HEIGHT - 2)], outline=cream, width=2)
+    draw.rectangle([(1, 1), (TEST_IMAGE_WIDTH - 2, TEST_IMAGE_HEIGHT - 2)], outline=ink, width=2)
 
     path.parent.mkdir(parents=True, exist_ok=True)
     image.save(path, format="PNG")
@@ -394,16 +407,16 @@ def generate_closing_card(
     # missing glyph renders as a tofu box.
     subline: str = "Original synthetic fixtures - not a channel intro",
 ) -> Path:
-    """Draw the closing graphic: simple type on indigo with a vermilion accent."""
-    background = brand.palette.as_rgb("deep_indigo")
-    vermilion = brand.palette.as_rgb("vermilion")
-    cream = brand.palette.as_rgb("parchment_cream")
+    """Draw the closing graphic: type on the primary surface with an accent edge."""
+    background = _role_rgb(brand, "surface_primary")
+    accent_loud = _role_rgb(brand, "accent_primary")
+    ink = _role_rgb(brand, "text_primary")
 
     image = Image.new("RGB", (DEMO_WIDTH, DEMO_HEIGHT), background)
     draw = ImageDraw.Draw(image)
 
     # Vermilion accent block down the left edge.
-    draw.rectangle([(0, 0), (int(DEMO_WIDTH * 0.035), DEMO_HEIGHT)], fill=vermilion)
+    draw.rectangle([(0, 0), (int(DEMO_WIDTH * 0.035), DEMO_HEIGHT)], fill=accent_loud)
 
     headline_font = load_font(primary_font, 88)
     subline_font = load_font(primary_font, 40)
@@ -414,7 +427,7 @@ def generate_closing_card(
         headline_font,
         centre_x=DEMO_WIDTH // 2,
         centre_y=int(DEMO_HEIGHT * 0.46),
-        fill=cream,
+        fill=ink,
     )
     _draw_centred_text(
         draw,
@@ -422,7 +435,7 @@ def generate_closing_card(
         subline_font,
         centre_x=DEMO_WIDTH // 2,
         centre_y=int(DEMO_HEIGHT * 0.58),
-        fill=vermilion,
+        fill=accent_loud,
     )
 
     path.parent.mkdir(parents=True, exist_ok=True)

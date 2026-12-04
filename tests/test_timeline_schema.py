@@ -73,7 +73,7 @@ def timeline(**overrides: object) -> CompositionTimeline:
 # --- colours ------------------------------------------------------------------
 
 
-@pytest.mark.parametrize("value", ["#191D38", "#abcdef", "palette:deep_indigo", "palette:x1"])
+@pytest.mark.parametrize("value", ["#14112B", "#abcdef", "palette:midnight_black", "palette:x1"])
 def test_valid_colour_specs(value: str) -> None:
     assert validate_color_spec(value)
 

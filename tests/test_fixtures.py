@@ -87,7 +87,9 @@ def test_title_card_is_full_hd_and_uses_brand_colours(
         assert image.size == (DEMO_WIDTH, DEMO_HEIGHT)
         assert image.format == "PNG"
         # Top-left corner is background: deep indigo from the brand palette.
-        assert image.convert("RGB").getpixel((5, 5)) == channel.brand.palette.as_rgb("deep_indigo")
+        assert image.convert("RGB").getpixel((5, 5)) == channel.brand.palette.as_rgb(
+            "midnight_black"
+        )
 
 
 def test_test_pattern_is_four_by_three(tmp_path: Path, channel: ChannelConfig) -> None:
@@ -104,7 +106,7 @@ def test_test_pattern_uses_only_palette_colours(tmp_path: Path, channel: Channel
     path = generate_test_pattern(tmp_path / "pattern.png", channel.brand)
     palette = {
         channel.brand.palette.as_rgb(name)
-        for name in ("crt_amber", "deep_indigo", "parchment_cream", "vermilion")
+        for name in ("power_yellow", "midnight_black", "white", "anime_pink")
     }
 
     with Image.open(path) as image:
@@ -124,7 +126,7 @@ def test_closing_card_is_full_hd_with_a_vermilion_accent(
         assert image.size == (DEMO_WIDTH, DEMO_HEIGHT)
         # The left accent bar is vermilion.
         assert image.convert("RGB").getpixel((5, DEMO_HEIGHT // 2)) == (
-            channel.brand.palette.as_rgb("vermilion")
+            channel.brand.palette.as_rgb("anime_pink")
         )
 
 

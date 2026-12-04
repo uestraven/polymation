@@ -83,7 +83,7 @@ NOW = utc_now()
 def palette_of(channel: ChannelConfig) -> tuple[tuple[int, int, int], ...]:
     return tuple(
         channel.brand.palette.as_rgb(name)
-        for name in ("deep_indigo", "crt_amber", "parchment_cream", "vermilion")
+        for name in ("midnight_black", "power_yellow", "white", "anime_pink")
     )
 
 

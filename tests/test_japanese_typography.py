@@ -271,8 +271,8 @@ def _japanese_style(**overrides: object) -> TextStyle:
         "font_family": "Space Grotesk",
         "japanese_font_family": "Noto Sans JP",
         "font_size_px": 56,
-        "color": "palette:parchment_cream",
-        "background_color": "palette:deep_indigo",
+        "color": "palette:white",
+        "background_color": "palette:midnight_black",
         "background_opacity": 1.0,
     }
     base.update(overrides)

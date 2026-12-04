@@ -196,9 +196,14 @@ def test_changing_the_ffmpeg_version_changes_the_key(key_inputs: dict[str, objec
 def test_changing_the_brand_changes_the_key(
     key_inputs: dict[str, object], channel: ChannelConfig
 ) -> None:
+    # The palette is a named mapping since M0.3.2, so a colour is changed by
+    # replacing an entry in `colors`. Updating a field named after the colour
+    # is a no-op, and silently made this test assert nothing.
+    colors = {**channel.brand.palette.colors, "midnight_black": "#000001"}
     recoloured = channel.brand.model_copy(
-        update={"palette": channel.brand.palette.model_copy(update={"deep_indigo": "#000001"})}
+        update={"palette": channel.brand.palette.model_copy(update={"colors": colors})}
     )
+    assert recoloured.palette.get("midnight_black") == "#000001", "the edit must take effect"
     assert key_for(**{**key_inputs, "brand": recoloured}) != key_for(**key_inputs)
 
 

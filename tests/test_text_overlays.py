@@ -74,13 +74,13 @@ def a_timeline() -> CompositionTimeline:
 
 
 def test_hex_colours_resolve(channel: ChannelConfig) -> None:
-    assert resolve_rgb("#191D38", channel.brand) == (25, 29, 56)
+    assert resolve_rgb("#14112B", channel.brand) == (20, 17, 43)
     assert resolve_rgb("#FFFFFF", channel.brand) == (255, 255, 255)
 
 
 def test_palette_references_resolve(channel: ChannelConfig) -> None:
-    assert resolve_rgb("palette:deep_indigo", channel.brand) == (25, 29, 56)
-    assert resolve_rgb("palette:vermilion", channel.brand) == (201, 68, 54)
+    assert resolve_rgb("palette:midnight_black", channel.brand) == (20, 17, 43)
+    assert resolve_rgb("palette:anime_pink", channel.brand) == (255, 79, 146)
 
 
 def test_an_unknown_palette_entry_names_the_alternatives(channel: ChannelConfig) -> None:
@@ -106,7 +106,7 @@ def test_out_of_range_opacity_is_refused(channel: ChannelConfig) -> None:
 
 
 def test_ffmpeg_colour_format(channel: ChannelConfig) -> None:
-    assert to_ffmpeg_color("palette:deep_indigo", channel.brand) == "0x191D38"
+    assert to_ffmpeg_color("palette:midnight_black", channel.brand) == "0x14112B"
     assert to_ffmpeg_color("#c94436", channel.brand) == "0xC94436"
 
 
@@ -328,14 +328,14 @@ def test_a_colour_panel_is_a_solid_fill(channel: ChannelConfig, tmp_path: Path) 
     rendered = render_color_panel(
         width=120,
         height=60,
-        fill_color="palette:vermilion",
+        fill_color="palette:anime_pink",
         opacity=1.0,
         destination=tmp_path / "panel.png",
         brand=channel.brand,
     )
     assert (rendered.width, rendered.height) == (120, 60)
     with Image.open(rendered.path) as image:
-        assert image.convert("RGBA").getpixel((60, 30)) == (201, 68, 54, 255)
+        assert image.convert("RGBA").getpixel((60, 30)) == (255, 79, 146, 255)
 
 
 def test_a_panel_with_bad_dimensions_is_refused(channel: ChannelConfig, tmp_path: Path) -> None:
@@ -517,7 +517,7 @@ def test_a_colour_panel_overlay_uses_its_fractions(channel: ChannelConfig, tmp_p
         overlay_id="panel",
         kind=OverlayKind.COLOR_PANEL,
         span=FrameSpan(start_frame=0, duration_frames=30),
-        fill_color="palette:vermilion",
+        fill_color="palette:anime_pink",
         width_fraction=0.5,
         height_fraction=0.25,
     )

@@ -31,7 +31,10 @@ def resolve_rgb(spec: str, brand: ChannelBrand | None = None) -> tuple[int, int,
         name = spec.split(":", 1)[1]
         if brand is None:
             return _FALLBACK_RGB
-        available = sorted(type(brand.palette).model_fields)
+        # The palette is a named mapping since M0.3.2, so this reflects over the
+        # brand's own colours rather than over the model's fields — which used
+        # to be the colour names and are now just `colors`.
+        available = brand.palette.names
         if name not in available:
             raise ConfigurationError(
                 f"colour {spec!r} refers to palette entry {name!r}, which channel "

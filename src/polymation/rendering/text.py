@@ -31,10 +31,17 @@ from polymation.rendering.glyphs import (
     missing_for_text,
     split_script_runs,
 )
-from polymation.schemas.timeline import TextAlign, TextStyle
+from polymation.schemas.timeline import GradientDirection, TextAlign, TextStyle
 
 #: Hard cap on a rendered text image, as a guard against a pathological style.
 MAX_TEXT_IMAGE_PIXELS = 8192 * 8192
+
+#: Exponent shaping a scrim's alpha ramp.
+#:
+#: 3.0 leaves 12% opacity at the vertical centre of a full-frame scrim and 42%
+#: at three-quarters height, so protection is concentrated where text sits.
+#: A linear ramp (1.0) would be 50% at the centre, which hazes the subject.
+GRADIENT_EASE = 3.0
 
 #: Characters treated as explicit line breaks in overlay text.
 _LINE_BREAKS = ("\r\n", "\r", "\n")
@@ -432,16 +439,41 @@ def render_color_panel(
     opacity: float,
     destination: Path,
     brand: ChannelBrand | None = None,
+    gradient: GradientDirection | None = None,
 ) -> RenderedText:
-    """Render a solid colour panel as an RGBA PNG.
+    """Render a colour panel as an RGBA PNG, flat or faded.
 
     Returned as a :class:`RenderedText` with no lines, so panels and text
     overlays share one compositing path.
+
+    With ``gradient``, the panel fades from ``opacity`` at the named edge to
+    fully transparent at the opposite one. That is what lets text sit over
+    full-bleed imagery without a box around it — the composition the owner
+    asked for and a flat panel cannot give.
     """
     if width <= 0 or height <= 0:
         raise ValueError(f"panel size must be positive, got {width}x{height}")
     if width * height > MAX_TEXT_IMAGE_PIXELS:
         raise ValueError(f"panel {width}x{height} exceeds the pixel guard")
+
+    if gradient is not None:
+        image = _render_gradient(
+            width=width,
+            height=height,
+            fill_color=fill_color,
+            opacity=opacity,
+            direction=gradient,
+            brand=brand,
+        )
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        image.save(destination, format="PNG")
+        return RenderedText(
+            path=destination,
+            width=width,
+            height=height,
+            lines=(),
+            font=FontResolution(requested_family="(none)", path=None, is_fallback=False),
+        )
 
     image = Image.new("RGBA", (width, height), resolve_rgba(fill_color, opacity, brand))
     destination.parent.mkdir(parents=True, exist_ok=True)
@@ -454,3 +486,48 @@ def render_color_panel(
         lines=(),
         font=FontResolution(requested_family="(none)", path=None, is_fallback=False),
     )
+
+
+def _render_gradient(
+    *,
+    width: int,
+    height: int,
+    fill_color: str,
+    opacity: float,
+    direction: GradientDirection,
+    brand: ChannelBrand | None = None,
+) -> Image.Image:
+    """A one-axis alpha ramp in ``fill_color``.
+
+    Built as a thin gradient and resized, rather than drawn pixel by pixel: a
+    1920x1080 scrim is two million pixels and a Python loop over them is slow
+    enough to show up in a render.
+
+    The ramp is **eased**, not linear. A linear fade across a full frame leaves
+    a third of its opacity at the vertical centre, which hazes the subject and
+    reads as a grey wash; the exponent concentrates the protection in the last
+    third where the text actually sits and leaves the top of the image clean.
+    """
+    red, green, blue = resolve_rgb(fill_color, brand)
+    peak = round(max(0.0, min(1.0, opacity)) * 255)
+
+    vertical = direction in (GradientDirection.FROM_BOTTOM, GradientDirection.FROM_TOP)
+    steps = max(2, (height if vertical else width))
+    ramp = Image.new("L", (1, steps) if vertical else (steps, 1))
+    pixels = ramp.load()
+
+    for index in range(steps):
+        position = index / (steps - 1)
+        if direction in (GradientDirection.FROM_TOP, GradientDirection.FROM_LEFT):
+            position = 1.0 - position
+        # Opaque at the named edge: position 1.0 is the bottom or the right.
+        alpha = round(peak * (position**GRADIENT_EASE))
+        if vertical:
+            pixels[0, index] = alpha
+        else:
+            pixels[index, 0] = alpha
+
+    alpha_channel = ramp.resize((width, height), Image.BILINEAR)
+    image = Image.new("RGBA", (width, height), (red, green, blue, 0))
+    image.putalpha(alpha_channel)
+    return image

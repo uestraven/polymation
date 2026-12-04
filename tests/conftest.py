@@ -86,7 +86,7 @@ def png_file(tmp_path: Path) -> Path:
 
     path = tmp_path / "source" / "swatch.png"
     path.parent.mkdir(parents=True, exist_ok=True)
-    Image.new("RGB", (64, 48), (25, 29, 56)).save(path, format="PNG")
+    Image.new("RGB", (64, 48), (20, 17, 43)).save(path, format="PNG")
     return path
 
 
