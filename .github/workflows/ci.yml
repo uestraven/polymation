@@ -18,7 +18,9 @@ jobs:
   verify:
     name: Lint, test and render
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    # Raised from 20 for M0.3.1: the showcase renders at both profiles and its
+    # benchmark does five more renders in a scratch workspace.
+    timeout-minutes: 40
 
     steps:
       - name: Check out the repository
@@ -184,6 +186,124 @@ jobs:
         # Exits 3 if any template produces a legibility error.
         run: uv run polymation brand templates --output brand-cards
 
+      - name: Assert Japanese typography resolves, with real glyph coverage
+        run: |
+          uv run python - <<'PY'
+          import sys
+          from pathlib import Path
+
+          from polymation.branding.typography import (
+              JAPANESE_FAMILIES,
+              Weight,
+              japanese_is_resolved,
+              vendored_path,
+          )
+          from polymation.config.channel import load_channel_config
+          from polymation.config.paths import Workspace
+          from polymation.rendering.glyphs import font_coverage, uncovered_characters
+
+          brand = load_channel_config(Workspace(root=Path(".")), "polymation").brand
+          if not japanese_is_resolved(brand):
+              print("::error::a role cannot set Japanese with a declared face")
+              sys.exit(1)
+
+          # The strings the milestone names. Checked against the cmap, because
+          # rendering cannot tell a glyph from a replacement box.
+          samples = [
+              "クロノ・トリガー",
+              "ファイナルファンタジーVI",
+              "カウボーイビバップ",
+              "天空のエスカフローネ",
+              "鳥山明",
+              "1995年 — Super Famicom",
+              "日本のアニメーション",
+          ]
+          failed = False
+          for family in sorted(JAPANESE_FAMILIES):
+              path = vendored_path(family, Weight.REGULAR)
+              if path is None:
+                  print(f"::error::{family} is not vendored")
+                  failed = True
+                  continue
+              coverage = len(font_coverage(path))
+              if coverage < 10_000:
+                  print(f"::error::{family} covers only {coverage} codepoints")
+                  failed = True
+              print(f"{family}: {coverage} codepoints")
+
+          sans = vendored_path("Noto Sans JP", Weight.REGULAR)
+          for sample in samples:
+              japanese = "".join(c for c in sample if ord(c) > 0x2FFF)
+              missing = uncovered_characters(japanese, sans)
+              if missing:
+                  print(f"::error::Noto Sans JP cannot draw {missing} from {sample!r}")
+                  failed = True
+          sys.exit(1 if failed else 0)
+          PY
+
+      - name: Assert a render refuses text it cannot draw
+        run: |
+          uv run python - <<'PY'
+          import sys
+          import tempfile
+          from datetime import UTC, datetime
+          from pathlib import Path
+
+          from polymation.config.channel import load_channel_config
+          from polymation.config.paths import Workspace
+          from polymation.errors import RenderError
+          from polymation.rendering.overlays import render_overlay
+          from polymation.rendering.profiles import FINAL_PROFILE
+          from polymation.schemas.timeline import (
+              CompositionShot,
+              CompositionTimeline,
+              Overlay,
+              OverlayKind,
+              TextStyle,
+              TimelineScene,
+          )
+          from polymation.schemas.timing import FrameSpan
+
+          brand = load_channel_config(Workspace(root=Path(".")), "polymation").brand
+          now = datetime(2026, 12, 4, tzinfo=UTC)
+          timeline = CompositionTimeline(
+              project_id="ci",
+              scenes=[
+                  TimelineScene(
+                      scene_id="s",
+                      order=0,
+                      shots=[
+                          CompositionShot(
+                              shot_id="h",
+                              asset_id="a",
+                              span=FrameSpan(start_frame=0, duration_frames=30),
+                          )
+                      ],
+                  )
+              ],
+              created_at=now,
+              updated_at=now,
+          )
+          overlay = Overlay(
+              overlay_id="jp",
+              kind=OverlayKind.TITLE,
+              span=FrameSpan(start_frame=0, duration_frames=30),
+              text="クロノ・トリガー",
+              style=TextStyle(font_family="Space Grotesk"),
+          )
+          with tempfile.TemporaryDirectory() as work:
+              try:
+                  render_overlay(
+                      overlay, timeline, FINAL_PROFILE, brand,
+                      work_dir=Path(work), image_paths={},
+                  )
+              except RenderError as error:
+                  print(f"refused as designed: {error}")
+                  sys.exit(0)
+          print("::error::a render accepted text with no glyph for it")
+          sys.exit(1)
+          PY
+
       - name: Upload the brand card renders
         if: always()
         uses: actions/upload-artifact@v4
@@ -193,6 +313,59 @@ jobs:
             brand-cards/*.png
             brand-fonts.json
             brand-contrast.json
+          if-no-files-found: warn
+          retention-days: 14
+
+      # --- M0.3 brand visual showcase ----------------------------------------
+
+      - name: Build the brand visual showcase
+        run: uv run polymation brand showcase --recreate
+
+      - name: Validate the showcase timeline at both profiles
+        # Warnings fail here as well as errors: a specimen that trips its own
+        # guards is a poor specimen.
+        run: |
+          for profile in preview final; do
+            uv run polymation timeline validate brand-visual-showcase \
+              --profile "$profile" --strict
+          done
+
+      - name: Render the showcase (preview and final)
+        run: |
+          uv run polymation render brand-visual-showcase --preview --overwrite
+          uv run polymation render brand-visual-showcase --final --overwrite
+
+      - name: Assert the showcase output matches the specification
+        run: |
+          BASE=projects/brand-visual-showcase/output/brand-visual-showcase
+          uv run polymation inspect "$BASE-preview.mp4" \
+            --profile preview --expect-duration 76 --tolerance 0.2
+          uv run polymation inspect "$BASE-final.mp4" \
+            --profile final --expect-duration 76 --tolerance 0.2
+
+          FRAMES=$(ffprobe -v error -count_frames -select_streams v:0 \
+            -show_entries stream=nb_read_frames -of default=nw=1:nk=1 \
+            "$BASE-final.mp4")
+          echo "decoded frames: $FRAMES (expected 2280)"
+          if [ "$FRAMES" != "2280" ]; then
+            echo "::error::decoded $FRAMES frames, expected 2280"
+            exit 1
+          fi
+
+      - name: Assemble the review package
+        run: uv run python scripts/review_package.py --skip-render
+
+      - name: Benchmark the showcase
+        run: uv run python scripts/benchmark_showcase.py --json showcase-benchmark.json
+
+      - name: Upload the review package
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: m03-review-package
+          path: |
+            review/polymation-m03-review.zip
+            showcase-benchmark.json
           if-no-files-found: warn
           retention-days: 14
 

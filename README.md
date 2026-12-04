@@ -20,11 +20,13 @@ audio buses with ducking and loudness normalisation, SRT captions, two output
 profiles, and content-addressed per-scene caching so editing one scene
 re-renders one scene.
 
-M0.3 adds the visual language above it: the brand typefaces are vendored so they
-resolve everywhere, a type scale defined in fractions of frame height, five card
-templates built from brand configuration, and legibility and safe-area rules
-that are computed and reported rather than assumed. The palette and wordmark
-remain **provisional** owner decisions, and the tooling says so.
+M0.3 adds the visual language above it: five typeface families vendored so they
+resolve everywhere — **Japanese included** — a type scale defined in fractions
+of frame height, eight templates built from brand configuration, semantic colour
+roles, and legibility, safe-area and collision rules that are computed and
+reported rather than assumed. It ships a 76-second showcase film so the language
+can be judged by eye. The palette and wordmark remain **provisional** owner
+decisions, and the tooling says so.
 
 See [`docs/COMPOSITION.md`](docs/COMPOSITION.md) for how to use it,
 [`docs/DEVELOPMENT_STATUS.md`](docs/DEVELOPMENT_STATUS.md) for exactly what is
@@ -158,6 +160,8 @@ polymation reference build [--recreate]
 polymation brand fonts                            # which file backs each role
 polymation brand contrast                         # every palette pair, measured
 polymation brand templates --output brand-cards   # build AND render every card
+polymation brand showcase --recreate              # build the 76s showcase film
+polymation render brand-visual-showcase --final   # ...then render it
 ```
 
 `brand fonts` exits 3 if a declared face is missing or a family lacks its
@@ -259,8 +263,14 @@ deliberately unreviewed.
 ## Reviewing the brand (M0.3)
 
 ```bash
-polymation brand templates --output brand-cards
+uv run python scripts/review_package.py     # the whole package, plus a ZIP
+polymation brand templates --output brand-cards   # just the cards
 ```
+
+`review_package.py` builds `review/m03/`: the showcase film at both profiles, a
+contact sheet, one PNG per template, a typography specimen in Latin and
+Japanese, a measured palette sheet, layout stress tests, four JSON reports and
+`REVIEW.md`. Then it zips it.
 
 Writes one 1920×1080 PNG per card — title, lower third, quote, comparison, end —
 plus a contact sheet, rendered through the same overlay path a real render uses.
@@ -322,19 +332,19 @@ These are real gaps, not deferred polish. Full detail with rationale in
   stills only.
 - **No vertical shorts rendering.** The `short` format is a valid manifest
   value; nothing renders it.
-- **No CJK glyphs.** The vendored brand faces cover Latin-1, Greek and Cyrillic;
-  none covers CJK, so Japanese text renders as tofu boxes. A real limitation for
-  a channel about Japanese media. Noto Sans JP is OFL-licensed and would
-  qualify; at 9.4 MB per face it was kept an install step, and dropping it in
-  fixes the gap with no code change.
+- **No Korean or Chinese glyphs.** Japanese is covered (Noto Sans JP and Noto
+  Serif JP are vendored); Korean and Chinese are not, deliberately — the
+  channel's subject is Japanese media. Text no declared face can draw is
+  refused rather than rendered as replacement boxes.
 
 **Branding**
 
 - **The palette and wordmark are provisional.** M0.3 resolved the typography,
-  not the brand. Two measured findings constrain the templates today: amber on
-  cream is **1.75:1** (illegible, so nothing chooses it), and vermilion's best
-  available text is **3.79:1**, below the 4.5:1 target. Adjusting the palette is
-  an owner decision; nothing auto-corrects a brand colour.
+  not the brand. Two measured limits shape the colour roles: amber on parchment
+  is **1.75:1** (illegible, barred), and vermilion's best available text is
+  **3.79:1**, so vermilion is decoration only — rules, ticks, markers. All
+  three text-bearing surfaces clear 4.5:1. Adjusting the palette is an owner
+  decision; nothing auto-corrects a brand colour.
 - **Cards are static.** No motion graphics, typewriter reveals or animated lower
   thirds. A card holds still for its span.
 - **No thumbnail template.** The five cards are in-video; a thumbnail has
@@ -370,11 +380,10 @@ These are real gaps, not deferred polish. Full detail with rationale in
 - **No cross-project index.** `polymation list` reads every manifest from disk.
 - **Checksum verification cost is unbounded**, being proportional to total media
   size. `--no-verify-checksums` is the escape hatch.
-- **CI has not yet completed successfully.** The workflow is configured and has
-  run; the first run failed on a defect in its own assertion step, since fixed.
-  The M0.2 and M0.3 steps have never executed remotely. Local and CI validation
-  are reported separately and no claim is made about CI passing until a run goes
-  green.
+- **CI covers M0.3 but not M0.3.1.** The workflow has four runs; three are
+  green, the latest covering all 35 steps on the M0.3 commit. The M0.3.1
+  commits are unpushed, so no run covers them. Local and remote validation are
+  always reported separately.
 
 ## Documentation
 
@@ -387,7 +396,8 @@ These are real gaps, not deferred polish. Full detail with rationale in
 | [`docs/MEDIA_RIGHTS.md`](docs/MEDIA_RIGHTS.md) | Rights policy and how the platform enforces it |
 | [`docs/ACCEPTANCE_CRITERIA.md`](docs/ACCEPTANCE_CRITERIA.md) | M0.1 criteria A01–A24 with evidence |
 | [`docs/ACCEPTANCE_CRITERIA_M02.md`](docs/ACCEPTANCE_CRITERIA_M02.md) | M0.2 criteria B01–B35 with evidence |
-| [`docs/ACCEPTANCE_CRITERIA_M03.md`](docs/ACCEPTANCE_CRITERIA_M03.md) | M0.3 criteria C01–C17 with evidence |
+| [`docs/ACCEPTANCE_CRITERIA_M03.md`](docs/ACCEPTANCE_CRITERIA_M03.md) | M0.3 criteria C01–C34 with evidence |
+| [`docs/COMMERCIAL_READINESS.md`](docs/COMMERCIAL_READINESS.md) | Architectural review against a future paid service (S0), S0–S7 roadmap |
 | [`docs/DECISIONS.md`](docs/DECISIONS.md) | Architectural decisions, with alternatives and consequences |
 | [`docs/DEVELOPMENT_STATUS.md`](docs/DEVELOPMENT_STATUS.md) | Current status, defects, constraints, next action |
 | [`CLAUDE.md`](CLAUDE.md) | Standing instructions for coding agents on this repository |

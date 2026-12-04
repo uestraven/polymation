@@ -13,7 +13,7 @@ Status at a glance:
 |---|---|
 | M0.1 — Foundation and Pilot Workspace | **complete** |
 | M0.2 — Core Video Composition and Rendering | **complete** |
-| M0.3 — Branding and Visual Templates | **complete**, awaiting review |
+| M0.3 — Branding and Visual Templates | **complete** (incl. M0.3.1 corrective), awaiting creative review |
 | M0.4 — Pilot Production and Creative Validation | planned |
 | M1–M8 | planned, subject to revision |
 
@@ -64,13 +64,22 @@ cache isolation), retiming, and motion on video sources. See
 
 Production-quality visual language driven by configuration.
 
-Delivered: a template layer consuming `ChannelBrand`; title, lower-third,
-quote, comparison and end cards; a typography system with the font dependency
-resolved by vendoring three OFL families in-package (D-020); safe-area and
-legibility rules that are computed and reported; caption styling. Evidence:
-[`ACCEPTANCE_CRITERIA_M03.md`](ACCEPTANCE_CRITERIA_M03.md).
+Delivered, after the M0.3.1 corrective assignment: eight templates (editorial
+opening, archival showcase, comparison, historical timeline, annotated evidence,
+quotation, chapter marker, closing) plus the reusable lower third and caption
+style; a typography system with the font dependency resolved by vendoring five
+OFL families in-package, Japanese included (D-020, D-023); semantic colour roles
+over the unchanged provisional palette (D-024); computed safe-area, legibility
+and collision rules; and a 76-second visual showcase film rendered at both
+profiles. Evidence:
+[`ACCEPTANCE_CRITERIA_M03.md`](ACCEPTANCE_CRITERIA_M03.md) — 32 PASS, 1 PARTIAL,
+1 NOT EXECUTED.
 
-Authorized 2026-12-04; completed 2026-12-04. The owner decisions this milestone turns on — the final
+Authorized 2026-12-04; M0.3.1 corrective assignment completed 2026-12-04.
+
+**Not closed.** C34, human creative review, is outstanding by design: the review
+package at `review/m03/` exists so the owner can execute it. The palette and
+wordmark remain provisional. The owner decisions this milestone turns on — the final
 palette, wordmark and typefaces — are recorded as they are made; values in
 `channels/polymation/` remain provisional until then, and the tooling continues
 to say so rather than implying brand fidelity.

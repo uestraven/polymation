@@ -336,3 +336,39 @@ def test_safe_area_offsets_are_judged_after_scaling(
         report = validate_timeline(build.bundle, timeline, profile, verify_checksums=False)
         codes.append({finding.code for finding in report.warnings})
     assert codes[0] == codes[1], f"preview {codes[0]} vs final {codes[1]}"
+
+
+# --- commercial-readiness invariant (COMMERCIAL_READINESS.md R6) --------------
+
+
+def test_no_font_is_ever_a_project_asset(workspace: Workspace, channel: ChannelConfig) -> None:
+    """Bundled fonts must not become customer-downloadable production assets.
+
+    The vendored faces are a *package resource*, not project media: they live in
+    ``src/polymation/branding/fonts/`` and ``import_asset`` is only ever called
+    on generated media. So a project's asset collection is incapable of carrying
+    a font, and an export assembled from that collection cannot leak one.
+
+    SIL OFL 1.1 permits bundling fonts with software and redistributing them,
+    which is why vendoring is allowed (D-020). It does not make them a product:
+    selling the files as a standalone downloadable asset is a different act. The
+    boundary this test pins is exactly that distinction.
+
+    Built on the showcase because it is the project with the most generated
+    assets — if a font were going to slip in anywhere, it would be here.
+    """
+    build = build_brand_film(workspace, channel)
+    font_suffixes = {".otf", ".ttf", ".ttc", ".woff", ".woff2"}
+
+    assert build.bundle.assets.assets, "the showcase should have imported assets"
+    for asset in build.bundle.assets.assets:
+        stored = Path(asset.path)
+        assert stored.suffix.lower() not in font_suffixes, f"{asset.asset_id}: {stored}"
+        assert "fonts/" not in asset.path.replace("\\", "/")
+        assert "branding/fonts" not in (asset.original_source or "")
+
+    # And nothing on disk under the project is a font either, which catches a
+    # font copied in by something other than import_asset.
+    for path in build.bundle.root.rglob("*"):
+        if path.is_file():
+            assert path.suffix.lower() not in font_suffixes, path

@@ -80,7 +80,26 @@ a style question.
   `best_text_colour_for`, and measure contrast against the *blend* when a panel
   is translucent. A hardcoded colour that works on one panel fails on another.
 - **Render it and look at it.** A template layer reporting "7 overlays, 0
-  errors" has not been reviewed. Use `polymation brand templates --output DIR`.
+  errors" has not been reviewed. Use `polymation brand templates --output DIR`
+  or `scripts/review_package.py`. Every layout defect found in this project so
+  far — six of them — was found this way and none by a test.
+- **A card's background must be the one it computed against.** Templates choose
+  text colours against the background they *declare*. Put something else
+  underneath and every contrast check still passes while the text is
+  invisible. Resolve the backing surface from `TemplateResult.background_color`,
+  and refuse an unmapped one rather than defaulting.
+- **Glyph coverage comes from the font's `cmap`, never from rendering.**
+  FreeType draws `.notdef` as an ordinary bitmap, so a rendering-based check
+  reports full coverage for every font. Use `rendering/glyphs.py`.
+- **Never draw text a declared face cannot render.** Refuse it, at validation
+  and at render time, and name the characters. Replacement boxes conform to the
+  output specification perfectly.
+- **Japanese is a declared companion face, not a fallback.** Per family role in
+  `channels/<id>/brand.yaml` (D-023). Text is drawn per script run on a shared
+  baseline; digits are Latin so years keep the brand's figures.
+- **The accent colour does not carry text.** Vermilion is `DECORATIVE_ONLY`
+  (D-024). Choosing purely by measured contrast put it behind labels twice and
+  in text twice; role and measurement are separate gates and both must pass.
 
 ## 3. Code quality
 
@@ -139,16 +158,21 @@ evidence that a stage was approved.
   game footage or screenshots, anime footage or stills, commercial music, and
   downloaded artwork or stock media.
 - **One recorded exception: fonts under a license that explicitly permits
-  redistribution.** The three brand families are committed under
+  redistribution.** The five brand families are committed under
   `src/polymation/branding/fonts/`, each with its own `OFL.txt`, because SIL OFL
   1.1 permits exactly this and because font checksums are part of the render
   cache key — installing on the host instead would make renders depend on which
-  machine produced them (D-020). The exception is narrow and does not
-  generalise: the license must permit redistribution in writing and its text
+  machine produced them (D-020, extended to the Japanese faces by D-023). Every
+  family's provenance — upstream URL, version read from the font's own name
+  table, and per-file SHA-256 — is recorded in `fonts/PROVENANCE.json`;
+  regenerate it with `scripts/font_provenance.py`. The exception is narrow and
+  does not generalise: the license must permit redistribution in writing and its text
   must be committed beside the files; `audit_vendored_fonts()` must list the
   family, so a face added without its license fails a test rather than shipping;
   and it covers **fonts only** — a permissively licensed image or audio file is
-  still out, because we generate those.
+  still out, because we generate those. Fonts are a **package resource and never
+  a project asset**: `test_no_font_is_ever_a_project_asset` enforces that, so an
+  export built from a project's asset collection cannot leak one.
 - Fixtures are generated from code in `src/polymation/rendering/fixtures.py`.
   If a demonstration needs a new asset, generate it.
 - A rights *basis* is a claim about provenance, never permission. Code must not
@@ -195,6 +219,10 @@ This section is as important as the code.
   was validated" requires an actual render with actual ffprobe output.
 - **Never claim CI passed unless a workflow run completed successfully.** Report
   local validation and remote CI validation separately, and label them.
+- **And never claim CI *failed*, or has never run, without checking.** M0.2 and
+  M0.3 both documented "no green CI run" while three green runs existed; the
+  negative was asserted from an assumption about pushes rather than from the
+  remote. Query it.
 - Report real test counts, real lint output and real timings. If a test was
   skipped, say which and why.
 - **Disclose incomplete work.** If something is partially done, stubbed, or

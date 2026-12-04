@@ -1,7 +1,7 @@
 # Composition reference
 
 How to author a timeline, what the engine can and cannot do, and how rendering,
-caching and recovery behave. Current as of M0.3.
+caching and recovery behave. Current as of M0.3.1.
 
 Companion documents: [`ARCHITECTURE.md`](ARCHITECTURE.md) for structure,
 [`DECISIONS.md`](DECISIONS.md) for why each choice was made,
@@ -236,10 +236,35 @@ now.
 polymation brand fonts          # which file backs each role; exits 3 if unlicensed
 ```
 
-**CJK is still uncovered.** Noto Sans JP is OFL too, but at 9.4 MB per face it
-is an install step rather than a vendored one, so Japanese text renders as tofu
-boxes. Installing it fixes that with no code change — and automatically
-invalidates every cached scene, because the font checksum is in the cache key.
+### Japanese, resolved as of M0.3.1
+
+**Noto Sans JP and Noto Serif JP are vendored too** (D-023), so Japanese sets
+for real. Three things make that more than "a CJK font is present":
+
+1. **A declared companion per family role**, in `channels/<id>/brand.yaml`.
+   Which Japanese face sits beside which Latin one is a judgement about
+   register, so it is configuration. The serif companion exists because the
+   quote card's whole premise is that quoted material is set in a serif.
+2. **Per-run rendering.** A line is split into script runs and each run drawn
+   with its declared face, sharing a baseline computed from both. Digits
+   classify as Latin, so `1995年 — Super Famicom` keeps the brand's figures and
+   puts only the counter in Noto. Setting the whole line in Noto would replace
+   brand typography wherever one kanji appeared.
+3. **Coverage read from the font, and refusal.** `rendering/glyphs.py` parses
+   the `cmap` table directly — FreeType draws `.notdef` as an ordinary bitmap,
+   so rendering cannot tell you whether a glyph exists. Text no declared face
+   can draw is refused at timeline validation *and* at render time.
+
+```python
+TextStyle(font_family="Space Grotesk", japanese_font_family="Noto Sans JP")
+```
+
+Unset `japanese_font_family` means this style cannot set Japanese, and the
+renderer says so instead of drawing boxes. Templates set it automatically from
+the role.
+
+**Korean and Chinese are not covered**, deliberately. Both faces are in the
+scene cache key, so replacing one invalidates every scene that used it.
 
 ### Sizes are frame-relative
 
