@@ -9,6 +9,7 @@ from __future__ import annotations
 import shutil
 import wave
 from pathlib import Path
+from typing import Any
 
 import pytest
 from typer.testing import CliRunner
@@ -37,6 +38,18 @@ def workspace(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Workspace:
 def channel(workspace: Workspace) -> ChannelConfig:
     """The polymation channel configuration, loaded from the temporary workspace."""
     return load_channel_config(workspace, "polymation")
+
+
+@pytest.fixture
+def showcase_cards(channel: ChannelConfig, tmp_path: Path) -> list[Any]:
+    """Every template built with the sample content, plus its generated media.
+
+    The media-bearing templates need real fixture media, so this writes it to
+    the test's own ``tmp_path`` — never the repository's ``projects/``.
+    """
+    from polymation.branding.showcase import build_showcase
+
+    return build_showcase(channel.brand, fixtures_dir=tmp_path / "showcase-fixtures")
 
 
 @pytest.fixture

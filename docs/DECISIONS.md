@@ -645,3 +645,104 @@ passing the profile's would double-scale, which is why the parameter is named
 
 Regression coverage asserts a text block occupies the same fraction of the frame
 in both profiles.
+
+## D-022 — Media-bearing templates are a thin layer over the renderer's fit modes
+
+**Date:** 2026-12-04 · **Status:** accepted · **Milestone:** M0.3.1
+
+The archival showcase (T02) and annotated evidence (T05) present source media
+rather than sitting on a flat card. Three ways to build that were considered.
+
+**Rejected: let the template transform the media.** Scaling, cropping or
+pillarboxing inside the template duplicates the renderer's fit modes, which are
+already non-distorting and already tested against decoded pixels. Two
+implementations of the same geometry drift, and the drift shows up as
+annotations pointing at the wrong thing.
+
+**Rejected: draw the bars as overlay panels.** Tried, built, rendered, removed.
+An overlay anchors *inside the safe area*, so a bar-width panel at
+`MIDDLE_LEFT` lands on the image instead of in the bar. It looked plausible in
+the overlay list and was wrong on sight. Branded pillarboxing is the **scene
+background** under a `CONTAIN` fit; the template reports the colour it wants via
+`TemplateResult.pillarbox_color` and changes nothing itself.
+
+**Accepted:** a media-bearing template emits text overlays and a fit
+*recommendation*. `archival_fit()` returns the mode and the leftover bar width;
+the caller sets the shot. Annotations are declared in source-relative
+coordinates and mapped by `map_source_rect`, which derives its geometry from the
+same ratio the renderer uses — so an annotation declared once is correct at
+960×540 and 1920×1080, contained or covered, with no per-profile authoring.
+
+**Consequence:** templates cannot become a second rendering path, which is the
+property that keeps scene caching meaningful. The cost is that a media-bearing
+template is useless without a caller that honours its recommendation; the
+showcase demonstrates one, and `ShowcaseCard` carries the media so a card is
+reviewable as rendered rather than as a list of overlays.
+
+## D-023 — Japanese is a declared companion face, never a silent fallback
+
+**Date:** 2026-12-04 · **Status:** accepted · **Milestone:** M0.3.1
+**Amends:** D-020 (extends the OFL exception to the Noto CJK families)
+
+M0.3 shipped with no Japanese coverage, so Japanese text rendered as
+replacement boxes. For a channel about Japanese media that is a defect, not a
+limitation, and the owner directed that the ~9.4 MB footprint was not a reason
+to defer it.
+
+**Rejected: a system-wide fontconfig fallback.** It makes a render depend on
+which machine produced it, which is exactly what D-020 vendored fonts to avoid,
+and it would silently pick whatever CJK face happens to be installed.
+
+**Rejected: setting whole lines in Noto.** Noto Sans JP has Latin glyphs, so
+`1995年 — Super Famicom` would render entirely in Noto — replacing brand
+typography with Noto's Latin design wherever a single kanji appears.
+
+**Accepted:** three pieces.
+
+1. **Vendored, licensed, provenanced.** Noto Sans JP (regular, medium, bold) and
+   Noto Serif JP (regular) under SIL OFL 1.1, each with its `OFL.txt`, recorded
+   in `fonts/PROVENANCE.json` with the source archive's URL and checksum.
+   19.6 MiB of fonts in total. The serif is vendored because the quote card's
+   defining feature is that quoted material is set in a serif; a Japanese
+   quotation falling back to the sans would stop reading as a quotation.
+2. **Declared pairing, in configuration.** `japanese_family` per family role in
+   `channels/<id>/brand.yaml`, because which Japanese face sits beside which
+   Latin one is a judgement about register. The accent role maps to the sans
+   deliberately and visibly: Silkscreen is a pixel face with no kana, and a
+   *declared* cross-register mapping is honest where a silent one is not.
+3. **Per-run rendering, and refusal.** Text is split into script runs and each
+   run drawn with its declared face, sharing a baseline. Digits are classified
+   Latin so `1995年` keeps the brand's figures. Coverage is read from the font's
+   own `cmap` — rendering cannot answer the question, because FreeType draws
+   `.notdef` as an ordinary bitmap — and text that no declared face can draw is
+   **refused** at both timeline validation and render time rather than shipped
+   as boxes.
+
+**Consequence:** a render may now claim Japanese typography as a checked fact.
+The repository carries 19.6 MiB of fonts, and both faces of every text overlay
+are in the scene cache key, so changing a Japanese face correctly invalidates
+every scene that set Japanese. CJK beyond Japanese (Korean, Chinese) is still
+uncovered and undeclared, which is the honest scope of a channel about Japanese
+media.
+
+## D-024 — The palette has semantic roles, not only measured contrast
+
+**Date:** 2026-12-04 · **Status:** accepted · **Milestone:** M0.3.1
+
+M0.3 chose every colour by measurement: for a given background, take whichever
+palette entry contrasts best. Correct, and insufficient. It put labels on a
+vermilion panel at 4.46:1 — legible, under the comfort target, and wrong,
+because vermilion is the channel's accent and an accent carrying body text stops
+reading as an accent.
+
+**Accepted:** `branding/surfaces.py` assigns roles. Three text-bearing surfaces
+(indigo, parchment, amber) with primary text, secondary text and accent defined
+per surface; vermilion is `DECORATIVE_ONLY` — rules, ticks, markers, annotation
+highlights, dividers. Role and measurement are separate gates and **both** must
+pass; the stricter one wins.
+
+**Consequence:** all three surfaces now clear 4.5:1 rather than merely 3.0:1,
+and the two contrast warnings every comparison card used to carry are gone — not
+by lowering a threshold but by no longer making the accent a surface. The base
+palette values are untouched and remain provisional (M-16): this constrains how
+the existing colours combine, and changes none of them.

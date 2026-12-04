@@ -135,6 +135,7 @@ def render_overlay(
     work_dir: Path,
     image_paths: dict[str, Path],
     max_lines: int | None = None,
+    allow_missing_glyphs: bool = False,
 ) -> PlacedOverlay:
     """Render one overlay to an image and resolve its position.
 
@@ -146,9 +147,15 @@ def render_overlay(
         work_dir: directory for the rendered PNG.
         image_paths: asset id to on-disk path, for image overlays.
         max_lines: line budget for text; ``None`` means unlimited.
+        allow_missing_glyphs: render text even when a character has no glyph in
+            any available face. Off by default: the result would contain
+            replacement boxes, and shipping those silently is the defect this
+            guards. Only the diagnostic tooling turns it on, in order to *show*
+            what the boxes look like.
 
     Raises:
-        RenderError: if an image overlay's asset is not available.
+        RenderError: if an image overlay's asset is not available, or if text
+            contains characters no available face can draw.
     """
     destination = work_dir / f"overlay-{overlay.overlay_id}.png"
 
@@ -203,6 +210,23 @@ def render_overlay(
             brand=brand,
             max_lines=max_lines,
         )
+
+        if image.has_unrenderable_text and not allow_missing_glyphs:
+            characters = " ".join(image.missing_characters)
+            japanese = style.japanese_font_family
+            remedy = (
+                f"the Japanese face {japanese!r} has no glyph for them"
+                if japanese is not None
+                else "no Japanese face is declared for this style; set "
+                "japanese_font_family, or the role's japanese_family in "
+                "channels/<id>/brand.yaml"
+            )
+            raise RenderError(
+                f"overlay {overlay.overlay_id!r} contains {len(image.missing_characters)} "
+                f"character(s) that cannot be drawn: {characters}. {remedy}. "
+                f"Rendering would produce replacement boxes, so the render was "
+                f"refused rather than shipping unreadable text."
+            )
 
     inset_x = int(timeline.safe_area_inset * profile.width)
     inset_y = int(timeline.safe_area_inset * profile.height)
@@ -275,6 +299,7 @@ def render_overlays(
     work_dir: Path,
     image_paths: dict[str, Path],
     max_lines: int | None = None,
+    allow_missing_glyphs: bool = False,
 ) -> list[PlacedOverlay]:
     """Render a list of overlays, preserving order."""
     return [
@@ -286,6 +311,7 @@ def render_overlays(
             work_dir=work_dir,
             image_paths=image_paths,
             max_lines=max_lines,
+            allow_missing_glyphs=allow_missing_glyphs,
         )
         for overlay in overlays
     ]

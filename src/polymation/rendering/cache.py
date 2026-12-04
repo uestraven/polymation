@@ -179,9 +179,17 @@ def compute_scene_key(
             )
         asset_identity[asset_id] = asset.sha256
 
-    font_families = sorted(
-        {overlay.style.font_family for overlay in scene.all_overlays() if overlay.is_text}
-    )
+    # Both faces of every text overlay. The Japanese companion must be in the
+    # key: changing it changes rendered pixels, and installing or replacing a
+    # CJK face has to invalidate every cached scene that set Japanese.
+    families: set[str] = set()
+    for overlay in scene.all_overlays():
+        if not overlay.is_text:
+            continue
+        families.add(overlay.style.font_family)
+        if overlay.style.japanese_font_family is not None:
+            families.add(overlay.style.japanese_font_family)
+    font_families = sorted(families)
 
     payload: dict[str, Any] = {
         # The scene's own content, exactly as serialised.

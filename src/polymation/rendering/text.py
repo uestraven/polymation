@@ -25,6 +25,12 @@ from PIL import Image, ImageDraw, ImageFont
 from polymation.config.channel import ChannelBrand
 from polymation.rendering.colors import resolve_rgb, resolve_rgba
 from polymation.rendering.fixtures import FontResolution, load_font, resolve_font
+from polymation.rendering.glyphs import (
+    Script,
+    contains_japanese,
+    missing_for_text,
+    split_script_runs,
+)
 from polymation.schemas.timeline import TextAlign, TextStyle
 
 #: Hard cap on a rendered text image, as a guard against a pathological style.
@@ -48,11 +54,24 @@ class RenderedText:
     #: Whether `max_lines` forced lines to be dropped. Reported so a caption
     #: that did not fit is visible rather than quietly shortened.
     truncated: bool = False
+    #: The face that drew Japanese runs, when the text contained any.
+    japanese_font: FontResolution | None = None
+    #: Distinct characters no available face could draw. Non-empty means the
+    #: image contains tofu boxes, which is why `render_overlay` refuses to use
+    #: it for a production render.
+    missing_characters: tuple[str, ...] = ()
 
     @property
     def used_fallback_font(self) -> bool:
         """Whether the requested family was unavailable and substituted."""
+        if self.japanese_font is not None and self.japanese_font.is_fallback:
+            return True
         return self.font.is_fallback
+
+    @property
+    def has_unrenderable_text(self) -> bool:
+        """Whether any character resolved to no glyph at all."""
+        return bool(self.missing_characters)
 
 
 def normalise_linebreaks(text: str) -> list[str]:
@@ -118,6 +137,165 @@ def wrap_text(
     return lines or [""]
 
 
+# --- Mixed-script layout -------------------------------------------------
+#
+# Only used when a string actually contains Japanese. A Latin-only string
+# follows the original single-font path untouched, so every pre-M0.3.1 render
+# produces the same bytes it did before and the existing tests still pin it.
+
+
+@dataclass(frozen=True)
+class FaceSet:
+    """The faces available to draw one string: the brand's, and the Japanese one."""
+
+    latin: ImageFont.FreeTypeFont
+    latin_resolution: FontResolution
+    japanese: ImageFont.FreeTypeFont | None = None
+    japanese_resolution: FontResolution | None = None
+
+    def font_for(self, script: Script) -> ImageFont.FreeTypeFont:
+        """The face that draws ``script``, falling back to Latin when unset.
+
+        Falling back here is not a silent substitution: the caller has already
+        recorded the uncovered characters, so the tofu is reported even though
+        it is drawn.
+        """
+        if script is Script.JAPANESE and self.japanese is not None:
+            return self.japanese
+        return self.latin
+
+    def resolution_for(self, script: Script) -> FontResolution:
+        """The resolution record matching :meth:`font_for`."""
+        if script is Script.JAPANESE and self.japanese_resolution is not None:
+            return self.japanese_resolution
+        return self.latin_resolution
+
+    @property
+    def fonts(self) -> tuple[ImageFont.FreeTypeFont, ...]:
+        """Every face in the set, for computing a shared line height."""
+        return (self.latin,) if self.japanese is None else (self.latin, self.japanese)
+
+
+def build_face_set(style: TextStyle, size_px: int, *, text: str = "") -> FaceSet:
+    """Resolve ``style`` to the faces needed to draw ``text``.
+
+    The Japanese face is resolved only when the text needs it, so a Latin-only
+    overlay never loads a 4.5 MB CJK font.
+    """
+    latin_resolution = resolve_font(style.font_family)
+    latin = load_font(latin_resolution, size_px)
+
+    if style.japanese_font_family is None or not contains_japanese(text):
+        return FaceSet(latin=latin, latin_resolution=latin_resolution)
+
+    japanese_resolution = resolve_font(style.japanese_font_family)
+    return FaceSet(
+        latin=latin,
+        latin_resolution=latin_resolution,
+        japanese=load_font(japanese_resolution, size_px),
+        japanese_resolution=japanese_resolution,
+    )
+
+
+def measure_runs(text: str, faces: FaceSet) -> int:
+    """Advance width of ``text`` laid out run by run.
+
+    Uses each face's advance width rather than ink extents, because runs are
+    placed end to end and the advance is what determines where the next one
+    starts.
+    """
+    total = 0.0
+    for run in split_script_runs(text):
+        total += faces.font_for(run.script).getlength(run.text)
+    return round(total)
+
+
+def line_metrics(faces: FaceSet) -> tuple[int, int]:
+    """Shared ``(ascent, descent)`` across every face in the set.
+
+    One line height for the whole block, taken as the maximum of each face's
+    metrics. Per-face line heights would make a line containing Japanese taller
+    than its neighbours and the block would jitter.
+    """
+    ascents = []
+    descents = []
+    for font in faces.fonts:
+        ascent, descent = font.getmetrics()
+        ascents.append(ascent)
+        descents.append(descent)
+    return max(ascents), max(descents)
+
+
+def missing_glyphs(text: str, faces: FaceSet) -> tuple[str, ...]:
+    """Characters that the face chosen for them cannot actually draw.
+
+    Thin wrapper over :func:`polymation.rendering.glyphs.missing_for_text`, so
+    the renderer and the timeline validator cannot drift apart on what counts
+    as unrenderable. This is the check that makes "renders correctly" a verified
+    claim rather than an assumption.
+    """
+    japanese = faces.japanese_resolution.path if faces.japanese_resolution else None
+    return tuple(
+        missing_for_text(text, latin_path=faces.latin_resolution.path, japanese_path=japanese)
+    )
+
+
+def wrap_runs(text: str, faces: FaceSet, max_width_px: int) -> list[str]:
+    """Wrap mixed-script ``text`` to ``max_width_px``.
+
+    Japanese does not use spaces, so a kana or kanji run is broken by character
+    the way :func:`wrap_text` breaks an over-long word — which is also how
+    Japanese line breaking actually works, give or take the kinsoku rules this
+    deliberately does not implement.
+    """
+    if max_width_px <= 0:
+        raise ValueError(f"max_width_px must be positive, got {max_width_px}")
+
+    def measure(candidate: str) -> int:
+        return measure_runs(candidate, faces)
+
+    lines: list[str] = []
+    for paragraph in normalise_linebreaks(text):
+        if not paragraph.strip():
+            lines.append("")
+            continue
+
+        current = ""
+        for token in _breakable_tokens(paragraph):
+            attempt = current + token
+            if measure(attempt.strip()) <= max_width_px or not current:
+                current = attempt
+                continue
+            lines.append(current.strip())
+            current = token.lstrip() if token.strip() else ""
+
+        if current.strip():
+            lines.append(current.strip())
+
+    return lines or [""]
+
+
+def _breakable_tokens(paragraph: str) -> list[str]:
+    """Split a paragraph into the smallest units a line may break between.
+
+    Latin breaks between words, Japanese between characters. Trailing spaces
+    stay attached to the token before them so a break never leaves a line
+    starting with a space.
+    """
+    tokens: list[str] = []
+    for run in split_script_runs(paragraph):
+        if run.script is Script.JAPANESE:
+            tokens.extend(run.text)
+            continue
+        parts = run.text.split(" ")
+        for index, part in enumerate(parts):
+            if index < len(parts) - 1:
+                tokens.append(f"{part} ")
+            elif part:
+                tokens.append(part)
+    return tokens or [paragraph]
+
+
 def render_text_image(
     text: str,
     style: TextStyle,
@@ -146,11 +324,16 @@ def render_text_image(
     Raises:
         ValueError: if the resolved image would exceed the pixel guard.
     """
-    resolution = resolve_font(style.font_family)
-    font = load_font(resolution, style.font_size_px)
+    faces = build_face_set(style, style.font_size_px, text=text)
+    resolution = faces.latin_resolution
+    font = faces.latin
+    mixed = faces.japanese is not None
 
     available_width = max(1, int(frame_width * style.max_width_fraction) - 2 * style.padding_px)
-    lines = wrap_text(text, font, available_width)
+    if mixed:
+        lines = wrap_runs(text, faces, available_width)
+    else:
+        lines = wrap_text(text, font, available_width)
 
     truncated = max_lines is not None and len(lines) > max_lines
     if truncated:
@@ -158,14 +341,20 @@ def render_text_image(
         if lines:
             lines[-1] = lines[-1].rstrip() + "\u2026"
 
-    ascent, descent = font.getmetrics()
+    if mixed:
+        ascent, descent = line_metrics(faces)
+    else:
+        ascent, descent = font.getmetrics()
     line_height = ascent + descent
     text_width = 0
     for line in lines:
         if not line:
             continue
-        left, _, right, _ = font.getbbox(line)
-        text_width = max(text_width, right - left)
+        if mixed:
+            text_width = max(text_width, measure_runs(line, faces))
+        else:
+            left, _, right, _ = font.getbbox(line)
+            text_width = max(text_width, right - left)
 
     text_height = len(lines) * line_height + max(0, len(lines) - 1) * style.line_spacing_px
 
@@ -192,7 +381,23 @@ def render_text_image(
 
     cursor_y = style.padding_px
     for line in lines:
-        if line:
+        if line and mixed:
+            line_width = measure_runs(line, faces)
+            if style.align is TextAlign.CENTER:
+                cursor_x = (box_width - line_width) // 2
+            elif style.align is TextAlign.RIGHT:
+                cursor_x = box_width - style.padding_px - line_width
+            else:
+                cursor_x = style.padding_px
+            # Runs share a baseline. Drawing from the ascender top instead would
+            # step Japanese up or down relative to the Latin beside it, because
+            # the two faces have different ascents.
+            baseline = cursor_y + ascent
+            for run in split_script_runs(line):
+                run_font = faces.font_for(run.script)
+                draw.text((cursor_x, baseline), run.text, font=run_font, fill=fill, anchor="ls")
+                cursor_x += round(run_font.getlength(run.text))
+        elif line:
             left, _, right, _ = font.getbbox(line)
             line_width = right - left
             if style.align is TextAlign.CENTER:
@@ -214,6 +419,8 @@ def render_text_image(
         lines=tuple(lines),
         font=resolution,
         truncated=truncated,
+        japanese_font=faces.japanese_resolution,
+        missing_characters=missing_glyphs("".join(lines), faces),
     )
 
 

@@ -1,0 +1,210 @@
+{
+  "schema_version": "1.0",
+  "note": "Provenance for every vendored font. Each family is redistributable under SIL OFL 1.1 and ships its own licence text beside the files; see docs/DECISIONS.md D-020 and D-023. Versions are read from each font's name table, not declared. File checksums are of the committed bytes, so replacing a face without updating this record fails a test.",
+  "total_bytes": 20540224,
+  "total_mib": 19.59,
+  "families": [
+    {
+      "family": "Space Grotesk",
+      "weights": [
+        "bold",
+        "medium",
+        "regular"
+      ],
+      "project_url": "https://github.com/floriankarsten/space-grotesk",
+      "source_archive": null,
+      "vendored_in": "M0.3",
+      "licence": "SIL OFL 1.1",
+      "licence_file": "src/polymation/branding/fonts/space-grotesk/OFL.txt",
+      "licence_sha256": "564ce565c371c5e5bbf286006565a7c9aa55a9f56e7ca58d56e05d649dd61a72",
+      "files": [
+        {
+          "filename": "SpaceGrotesk-Bold.otf",
+          "path": "src/polymation/branding/fonts/space-grotesk/SpaceGrotesk-Bold.otf",
+          "bytes": 72748,
+          "sha256": "be8709abe941dcc98f3625663b340ca20dc90cd6806ee76bd68b568097b6368f",
+          "declared_family": "Space Grotesk",
+          "declared_subfamily": "Bold",
+          "version": "Version 2.000",
+          "codepoints": 731
+        },
+        {
+          "filename": "SpaceGrotesk-Medium.otf",
+          "path": "src/polymation/branding/fonts/space-grotesk/SpaceGrotesk-Medium.otf",
+          "bytes": 79400,
+          "sha256": "37cf87252dcbdf51a6cd753ff991cb3376a47390ba23fdfb371074a34db65b63",
+          "declared_family": "Space Grotesk Medium",
+          "declared_subfamily": "Regular",
+          "version": "Version 2.000",
+          "codepoints": 731
+        },
+        {
+          "filename": "SpaceGrotesk-Regular.otf",
+          "path": "src/polymation/branding/fonts/space-grotesk/SpaceGrotesk-Regular.otf",
+          "bytes": 79556,
+          "sha256": "3697c882a7e56163e17a7ffc7500e037da9ad90a86552e49f2678050ba503167",
+          "declared_family": "Space Grotesk",
+          "declared_subfamily": "Regular",
+          "version": "Version 2.000",
+          "codepoints": 731
+        }
+      ]
+    },
+    {
+      "family": "IBM Plex Serif",
+      "weights": [
+        "bold",
+        "medium",
+        "regular"
+      ],
+      "project_url": "https://github.com/IBM/plex",
+      "source_archive": null,
+      "vendored_in": "M0.3",
+      "licence": "SIL OFL 1.1",
+      "licence_file": "src/polymation/branding/fonts/ibm-plex-serif/OFL.txt",
+      "licence_sha256": "7e6b2818edbd8f6a01ae80641cc8f16a51080d08fb4e532be3a0b6f74adb07da",
+      "files": [
+        {
+          "filename": "IBMPlexSerif-Regular.otf",
+          "path": "src/polymation/branding/fonts/ibm-plex-serif/IBMPlexSerif-Regular.otf",
+          "bytes": 144348,
+          "sha256": "7c4b1adfb874ac4190cc8cb68c2dd282e7a73f8ac6c7822d98bd89b9a534633e",
+          "declared_family": "IBM Plex Serif",
+          "declared_subfamily": "Regular",
+          "version": "Version 3.006",
+          "codepoints": 928
+        },
+        {
+          "filename": "IBMPlexSerif-SemiBold.otf",
+          "path": "src/polymation/branding/fonts/ibm-plex-serif/IBMPlexSerif-SemiBold.otf",
+          "bytes": 152220,
+          "sha256": "29d941f404fbf9393d64ad8ea1868aa7bac1f53855356e131fe778de3427331e",
+          "declared_family": "IBM Plex Serif SmBld",
+          "declared_subfamily": "Regular",
+          "version": "Version 3.006",
+          "codepoints": 928
+        }
+      ]
+    },
+    {
+      "family": "Silkscreen",
+      "weights": [
+        "bold",
+        "medium",
+        "regular"
+      ],
+      "project_url": "https://github.com/jbrus/silkscreen",
+      "source_archive": null,
+      "vendored_in": "M0.3",
+      "licence": "SIL OFL 1.1",
+      "licence_file": "src/polymation/branding/fonts/silkscreen/OFL.txt",
+      "licence_sha256": "86c5e9c9382cdcc5948704fdfe60f2aa164a719746931219a42736ecd9cefbd3",
+      "files": [
+        {
+          "filename": "Silkscreen-Bold.ttf",
+          "path": "src/polymation/branding/fonts/silkscreen/Silkscreen-Bold.ttf",
+          "bytes": 30632,
+          "sha256": "768476aa712d4f5c3e18d3bce80f980a8bd3f72b7094d22ec5e768df3acfed61",
+          "declared_family": "Silkscreen",
+          "declared_subfamily": "Bold",
+          "version": "Version 1.001; ttfautohint (v1.8.4.7-5d5b)",
+          "codepoints": 226
+        },
+        {
+          "filename": "Silkscreen-Regular.ttf",
+          "path": "src/polymation/branding/fonts/silkscreen/Silkscreen-Regular.ttf",
+          "bytes": 32220,
+          "sha256": "c845473330b94c2079ce9af01c51ac8ba2d99c24f4d14c039843bbb8e642ebd8",
+          "declared_family": "Silkscreen",
+          "declared_subfamily": "Regular",
+          "version": "Version 1.001; ttfautohint (v1.8.4.7-5d5b)",
+          "codepoints": 226
+        }
+      ]
+    },
+    {
+      "family": "Noto Sans JP",
+      "weights": [
+        "bold",
+        "medium",
+        "regular"
+      ],
+      "project_url": "https://github.com/notofonts/noto-cjk",
+      "source_archive": {
+        "url": "https://github.com/notofonts/noto-cjk/releases/download/Sans2.004/16_NotoSansJP.zip",
+        "release_tag": "Sans2.004",
+        "filename": "16_NotoSansJP.zip",
+        "bytes": 27139567,
+        "sha256": "2bbdd2c20f30670b39ca735c96d75f1fdabdb348103e43b820cf17701fd22b18",
+        "retrieved": "2026-12-04"
+      },
+      "vendored_in": "M0.3.1",
+      "licence": "SIL OFL 1.1",
+      "licence_file": "src/polymation/branding/fonts/noto-sans-jp/OFL.txt",
+      "licence_sha256": "6a73f9541c2de74158c0e7cf6b0a58ef774f5a780bf191f2d7ec9cc53efe2bf2",
+      "files": [
+        {
+          "filename": "NotoSansJP-Bold.otf",
+          "path": "src/polymation/branding/fonts/noto-sans-jp/NotoSansJP-Bold.otf",
+          "bytes": 4656448,
+          "sha256": "1b0edfb500b73a4fa8a4fcaae1bbbd403994e08e73e3e0da37e70d3853f42c5f",
+          "declared_family": "Noto Sans JP",
+          "declared_subfamily": "Bold",
+          "version": "Version 2.004;hotconv 1.0.118;makeotfexe 2.5.65603",
+          "codepoints": 16732
+        },
+        {
+          "filename": "NotoSansJP-Medium.otf",
+          "path": "src/polymation/branding/fonts/noto-sans-jp/NotoSansJP-Medium.otf",
+          "bytes": 4549132,
+          "sha256": "f396a3b57256e4515be9cb41f7aac54766d654890082a9f1b5c2451b5c093d8a",
+          "declared_family": "Noto Sans JP Medium",
+          "declared_subfamily": "Regular",
+          "version": "Version 2.004;hotconv 1.0.118;makeotfexe 2.5.65603",
+          "codepoints": 16732
+        },
+        {
+          "filename": "NotoSansJP-Regular.otf",
+          "path": "src/polymation/branding/fonts/noto-sans-jp/NotoSansJP-Regular.otf",
+          "bytes": 4533028,
+          "sha256": "dff723ba59d57d136764a04b9b2d03205544f7cd785a711442d6d2d085ac5073",
+          "declared_family": "Noto Sans JP",
+          "declared_subfamily": "Regular",
+          "version": "Version 2.004;hotconv 1.0.118;makeotfexe 2.5.65603",
+          "codepoints": 16732
+        }
+      ]
+    },
+    {
+      "family": "Noto Serif JP",
+      "weights": [
+        "regular"
+      ],
+      "project_url": "https://github.com/notofonts/noto-cjk",
+      "source_archive": {
+        "url": "https://github.com/notofonts/noto-cjk/releases/download/Serif2.003/12_NotoSerifJP.zip",
+        "release_tag": "Serif2.003",
+        "filename": "12_NotoSerifJP.zip",
+        "bytes": 36830191,
+        "sha256": "53bdd2a6e4eb63bf24f7890e018dddb94366e3555d0814c72b74fbb128f328f0",
+        "retrieved": "2026-12-04"
+      },
+      "vendored_in": "M0.3.1",
+      "licence": "SIL OFL 1.1",
+      "licence_file": "src/polymation/branding/fonts/noto-serif-jp/OFL.txt",
+      "licence_sha256": "6a73f9541c2de74158c0e7cf6b0a58ef774f5a780bf191f2d7ec9cc53efe2bf2",
+      "files": [
+        {
+          "filename": "NotoSerifJP-Regular.otf",
+          "path": "src/polymation/branding/fonts/noto-serif-jp/NotoSerifJP-Regular.otf",
+          "bytes": 6210492,
+          "sha256": "2c9a12dbd4f2408c4610c7ee84a108b62d7236c3775baed618c64d9cb44b2f04",
+          "declared_family": "Noto Serif JP",
+          "declared_subfamily": "Regular",
+          "version": "Version 2.003;hotconv 1.1.1;makeotfexe 2.6.0",
+          "codepoints": 16726
+        }
+      ]
+    }
+  ]
+}

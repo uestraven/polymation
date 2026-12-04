@@ -26,6 +26,7 @@ from polymation.branding.legibility import (
 )
 from polymation.branding.showcase import (
     SAMPLE_CONTENT,
+    ShowcaseCard,
     build_showcase,
     render_showcase,
 )
@@ -39,6 +40,7 @@ from polymation.branding.typography import (
     audit_vendored_fonts,
     brand_font_report,
     family_for_role,
+    japanese_family_for_role,
     measure_role,
     resolve_face,
     spec_for,
@@ -99,10 +101,30 @@ def test_vendored_fonts_are_real_readable_font_files() -> None:
             assert font.getbbox("Polymation")[2] > 0, f"{family} {weight}"
 
 
-def test_the_three_proposed_families_are_vendored(channel: ChannelConfig) -> None:
-    """The brand's proposed fonts are the ones that must resolve for real."""
+def test_every_proposed_family_is_vendored(channel: ChannelConfig) -> None:
+    """The brand's proposed fonts are the ones that must resolve for real.
+
+    Covers the Japanese companions too: a role that names a Japanese family the
+    package does not ship would resolve to a fallback at render time.
+    """
     proposed = {font.family for font in channel.brand.typography.proposed_fonts}
-    assert proposed == set(VENDORED_FACES)
+    proposed |= {
+        font.japanese_family
+        for font in channel.brand.typography.proposed_fonts
+        if font.japanese_family is not None
+    }
+    assert proposed <= set(VENDORED_FACES)
+    # Every vendored family should be one the brand actually asks for; an
+    # orphan is 4.5 MB of repository nobody uses.
+    assert set(VENDORED_FACES) == proposed
+
+
+def test_the_japanese_companions_are_declared_and_vendored(channel: ChannelConfig) -> None:
+    for font in channel.brand.typography.proposed_fonts:
+        assert font.japanese_family is not None, (
+            f"role {font.role!r} has no Japanese face, so it cannot set Japanese"
+        )
+        assert font.japanese_family in VENDORED_FACES
 
 
 @pytest.mark.parametrize("weight", list(Weight))
@@ -149,6 +171,11 @@ def test_the_font_report_covers_only_faces_actually_used(
     expected = {
         (family_for_role(channel.brand, spec_for(role).family_role), spec_for(role).weight)
         for role in TypeRole
+    }
+    expected |= {
+        (japanese_family_for_role(channel.brand, spec_for(role).family_role), spec_for(role).weight)
+        for role in TypeRole
+        if japanese_family_for_role(channel.brand, spec_for(role).family_role) is not None
     }
     assert pairs == expected
 
@@ -444,41 +471,63 @@ def test_an_absurd_inset_is_refused() -> None:
 # --- templates ----------------------------------------------------------------
 
 
-def all_results(channel: ChannelConfig) -> list[T.TemplateResult]:
-    return build_showcase(channel.brand)
+@pytest.fixture
+def showcase(channel: ChannelConfig, tmp_path: Path) -> list[ShowcaseCard]:
+    """Every template built with the sample content, plus its generated media.
+
+    The media-bearing templates need real fixture media, so this writes it to
+    the test's own ``tmp_path`` — never the repository's ``projects/``.
+    """
+    return build_showcase(channel.brand, fixtures_dir=tmp_path / "fixtures")
 
 
-def test_every_template_is_covered_by_the_showcase(channel: ChannelConfig) -> None:
-    produced = {result.template for result in all_results(channel)}
+def all_results(showcase: list[ShowcaseCard]) -> list[T.TemplateResult]:
+    return [card.result for card in showcase]
+
+
+def test_every_template_is_covered_by_the_showcase(showcase: list[ShowcaseCard]) -> None:
+    produced = {result.template for result in all_results(showcase)}
     assert produced == set(T.all_templates())
 
 
-def test_no_template_produces_a_legibility_error(channel: ChannelConfig) -> None:
+def test_no_template_produces_a_legibility_error(
+    channel: ChannelConfig,
+    showcase: list[ShowcaseCard],
+) -> None:
     """The brand's own sample content must clear the hard floor everywhere."""
-    for result in all_results(channel):
+    for result in all_results(showcase):
         errors = [f for f in result.findings if f.severity is Severity.ERROR]
         assert errors == [], (result.template, [f.message for f in errors])
         assert result.legible
 
 
-def test_every_template_emits_overlays(channel: ChannelConfig) -> None:
-    for result in all_results(channel):
+def test_every_template_emits_overlays(
+    channel: ChannelConfig,
+    showcase: list[ShowcaseCard],
+) -> None:
+    for result in all_results(showcase):
         assert result.overlays, result.template
         ids = [overlay.overlay_id for overlay in result.overlays]
         assert len(ids) == len(set(ids)), f"duplicate overlay ids in {result.template}"
 
 
-def test_templates_use_only_brand_families(channel: ChannelConfig) -> None:
+def test_templates_use_only_brand_families(
+    channel: ChannelConfig,
+    showcase: list[ShowcaseCard],
+) -> None:
     allowed = {font.family for font in channel.brand.typography.proposed_fonts}
-    for result in all_results(channel):
+    for result in all_results(showcase):
         for overlay in result.overlays:
             if overlay.is_text:
                 assert overlay.style.font_family in allowed, overlay.overlay_id
 
 
-def test_templates_use_only_palette_colours(channel: ChannelConfig) -> None:
+def test_templates_use_only_palette_colours(
+    channel: ChannelConfig,
+    showcase: list[ShowcaseCard],
+) -> None:
     """Colours come from the brand, except the caption panel's neutral black."""
-    for result in all_results(channel):
+    for result in all_results(showcase):
         for overlay in result.overlays:
             for spec in (overlay.style.color, overlay.fill_color):
                 if spec is None:
@@ -655,10 +704,13 @@ def test_the_caption_style_clears_the_size_floor(channel: ChannelConfig) -> None
     assert spec_for(TypeRole.CAPTION).size_fraction >= MIN_SIZE_FRACTION
 
 
-def test_template_results_serialise(channel: ChannelConfig) -> None:
+def test_template_results_serialise(
+    channel: ChannelConfig,
+    showcase: list[ShowcaseCard],
+) -> None:
     import json
 
-    for result in all_results(channel):
+    for result in all_results(showcase):
         json.dumps(result.to_dict())
 
 
@@ -670,22 +722,26 @@ def test_sample_content_covers_every_template() -> None:
 
 
 def test_the_showcase_renders_every_card_plus_a_contact_sheet(
-    channel: ChannelConfig, tmp_path: Path
+    channel: ChannelConfig,
+    tmp_path: Path,
+    showcase: list[ShowcaseCard],
 ) -> None:
-    results = build_showcase(channel.brand)
-    written = render_showcase(channel.brand, results, tmp_path)
+    written = render_showcase(channel.brand, showcase, tmp_path)
 
-    assert len(written) == len(results) + 1
+    assert len(written) == len(showcase) + 1
     for path in written:
         assert path.is_file()
         with Image.open(path) as image:
             assert image.width > 0 and image.height > 0
 
 
-def test_a_rendered_card_is_not_a_flat_fill(channel: ChannelConfig, tmp_path: Path) -> None:
+def test_a_rendered_card_is_not_a_flat_fill(
+    channel: ChannelConfig,
+    tmp_path: Path,
+    showcase: list[ShowcaseCard],
+) -> None:
     """If nothing was composited, the card is just its background colour."""
-    results = build_showcase(channel.brand)
-    written = render_showcase(channel.brand, results[:1], tmp_path, contact_sheet=False)
+    written = render_showcase(channel.brand, showcase[:1], tmp_path, contact_sheet=False)
     with Image.open(written[0]) as image:
         colours = image.convert("RGB").getcolors(maxcolors=1 << 20)
     assert colours is not None
@@ -693,17 +749,22 @@ def test_a_rendered_card_is_not_a_flat_fill(channel: ChannelConfig, tmp_path: Pa
 
 
 def test_rendered_cards_are_at_the_profile_resolution(
-    channel: ChannelConfig, tmp_path: Path
+    channel: ChannelConfig,
+    tmp_path: Path,
+    showcase: list[ShowcaseCard],
 ) -> None:
     from polymation.rendering.profiles import FINAL_PROFILE
 
-    results = build_showcase(channel.brand)
-    written = render_showcase(channel.brand, results[:1], tmp_path, contact_sheet=False)
+    written = render_showcase(channel.brand, showcase[:1], tmp_path, contact_sheet=False)
     with Image.open(written[0]) as image:
         assert image.size == FINAL_PROFILE.resolution
 
 
-def test_card_text_stays_inside_the_safe_area(channel: ChannelConfig, tmp_path: Path) -> None:
+def test_card_text_stays_inside_the_safe_area(
+    channel: ChannelConfig,
+    tmp_path: Path,
+    showcase: list[ShowcaseCard],
+) -> None:
     """Every text block a template places must sit within the safe rectangle."""
     from polymation.branding.showcase import _showcase_timeline
     from polymation.rendering.overlays import render_overlay
@@ -712,7 +773,7 @@ def test_card_text_stays_inside_the_safe_area(channel: ChannelConfig, tmp_path: 
     timeline = _showcase_timeline(FINAL_PROFILE)
     area = safe_area(FINAL_PROFILE.width, FINAL_PROFILE.height, timeline.safe_area_inset)
 
-    for result in build_showcase(channel.brand):
+    for result in all_results(showcase):
         for overlay in result.overlays:
             if not overlay.is_text:
                 continue
@@ -730,14 +791,16 @@ def test_card_text_stays_inside_the_safe_area(channel: ChannelConfig, tmp_path: 
 
 
 def test_cards_render_identically_in_proportion_at_both_profiles(
-    channel: ChannelConfig, tmp_path: Path
+    channel: ChannelConfig,
+    tmp_path: Path,
+    showcase: list[ShowcaseCard],
 ) -> None:
     """Preview must be a faithful stand-in for final, typography included."""
     from polymation.branding.showcase import _showcase_timeline
     from polymation.rendering.overlays import render_overlay
     from polymation.rendering.profiles import FINAL_PROFILE, PREVIEW_PROFILE
 
-    result = build_showcase(channel.brand)[0]
+    result = showcase[0].result
     overlay = next(o for o in result.overlays if o.is_text)
 
     fractions = []

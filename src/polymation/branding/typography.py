@@ -57,7 +57,25 @@ VENDORED_FACES: dict[str, dict[str, str]] = {
         "medium": "silkscreen/Silkscreen-Bold.ttf",
         "bold": "silkscreen/Silkscreen-Bold.ttf",
     },
+    # Japanese companions. Weights mirror the Latin families they pair with, so
+    # a Japanese title is set at the same weight as the Latin one beside it.
+    "Noto Sans JP": {
+        "regular": "noto-sans-jp/NotoSansJP-Regular.otf",
+        "medium": "noto-sans-jp/NotoSansJP-Medium.otf",
+        "bold": "noto-sans-jp/NotoSansJP-Bold.otf",
+    },
+    # Only the regular weight is vendored, because only the quote and
+    # attribution roles use the secondary family and both are regular. A bold
+    # Japanese serif is deliberately *not* mapped onto the regular file: that
+    # would be a silent substitution, and it would fail the CI fallback gate
+    # loudly instead, which is the behaviour we want.
+    "Noto Serif JP": {
+        "regular": "noto-serif-jp/NotoSerifJP-Regular.otf",
+    },
 }
+
+#: Families that carry Japanese coverage, for audits and reports.
+JAPANESE_FAMILIES: frozenset[str] = frozenset({"Noto Sans JP", "Noto Serif JP"})
 
 
 class Weight(str, Enum):
@@ -243,6 +261,22 @@ def family_for_role(brand: ChannelBrand, family_role: str) -> str:
     return brand.typography.proposed_fonts[0].family if brand.typography.proposed_fonts else ""
 
 
+def japanese_family_for_role(brand: ChannelBrand, family_role: str) -> str | None:
+    """The Japanese companion family for ``family_role``, or ``None``.
+
+    ``None`` means this role has no declared Japanese face. Callers must treat
+    that as "cannot set Japanese here" and report it, never as licence to pick
+    something that happens to have the glyphs — that is the silent substitution
+    this whole mechanism exists to prevent.
+    """
+    for font in brand.typography.proposed_fonts:
+        if font.role == family_role:
+            return font.japanese_family
+    if family_role != "primary":
+        return japanese_family_for_role(brand, "primary")
+    return None
+
+
 def spec_for(role: TypeRole) -> TypeSpec:
     """The type scale entry for ``role``."""
     return TYPE_SCALE[role]
@@ -255,19 +289,49 @@ def resolve_role(brand: ChannelBrand, role: TypeRole) -> tuple[TypeSpec, Resolve
     return spec, resolve_face(family, spec.weight)
 
 
+def resolve_role_japanese(brand: ChannelBrand, role: TypeRole) -> ResolvedFace | None:
+    """Resolve the Japanese face for ``role``, or ``None`` if none is declared."""
+    spec = spec_for(role)
+    family = japanese_family_for_role(brand, spec.family_role)
+    if family is None:
+        return None
+    return resolve_face(family, spec.weight)
+
+
 def brand_font_report(brand: ChannelBrand) -> list[ResolvedFace]:
-    """Every family and weight the brand needs, resolved. For diagnostics."""
+    """Every family and weight the brand needs, resolved. For diagnostics.
+
+    Includes the Japanese companions, so the CI gate that asserts no role falls
+    back to a substitute covers Japanese too. Before M0.3.1 it only looked at
+    the Latin faces, which is why a channel with no Japanese face at all could
+    pass it.
+    """
     report: list[ResolvedFace] = []
     seen: set[tuple[str, Weight]] = set()
+
+    def add(family: str, weight: Weight) -> None:
+        key = (family, weight)
+        if key in seen:
+            return
+        seen.add(key)
+        report.append(resolve_face(family, weight))
+
     for role in TypeRole:
         spec = spec_for(role)
-        family = family_for_role(brand, spec.family_role)
-        key = (family, spec.weight)
-        if key in seen:
-            continue
-        seen.add(key)
-        report.append(resolve_face(family, spec.weight))
+        add(family_for_role(brand, spec.family_role), spec.weight)
+        japanese = japanese_family_for_role(brand, spec.family_role)
+        if japanese is not None:
+            add(japanese, spec.weight)
     return report
+
+
+def japanese_is_resolved(brand: ChannelBrand) -> bool:
+    """Whether every role can set Japanese with a real, declared face."""
+    for role in TypeRole:
+        face = resolve_role_japanese(brand, role)
+        if face is None or face.is_fallback or not face.available:
+            return False
+    return True
 
 
 def uses_only_brand_fonts(brand: ChannelBrand) -> bool:
@@ -311,34 +375,44 @@ def measure_role(
     the subtitle through the middle of it — which is exactly the defect this
     replaced.
 
-    Uses the same wrapping as the renderer, so the measurement matches what is
-    actually drawn rather than approximating it.
+    Uses the renderer's own wrapping and metrics — including the mixed-script
+    path — so the measurement matches what is drawn. A Japanese title wraps by
+    character and sits on Noto's metrics, both of which change its height; a
+    measurement that assumed the Latin face would re-introduce the collision
+    defect for Japanese text specifically.
     """
-    from polymation.rendering.fixtures import load_font, resolve_font
-    from polymation.rendering.text import wrap_text
+    from polymation.rendering.text import (
+        build_face_set,
+        line_metrics,
+        measure_runs,
+        wrap_runs,
+        wrap_text,
+    )
+    from polymation.schemas.timeline import TextStyle
 
     spec = spec_for(role)
-    family = family_for_role(brand, spec.family_role)
     size = spec.size_px(frame_height)
     padding = max(0, round(size * padding_fraction))
+    cased = _apply_role_case(text, role)
 
-    face = resolve_face(family, spec.weight)
-    # load_font takes the M0.2 FontResolution shape; adapt ours to it.
-    resolution = resolve_font(family) if face.path is None else None
-    if face.path is not None:
-        from PIL import ImageFont
-
-        try:
-            font = ImageFont.truetype(str(face.path), size=size)
-        except OSError:  # pragma: no cover - unreadable vendored font
-            font = load_font(resolve_font(family), size)
-    else:  # pragma: no cover - only when no face resolves at all
-        font = load_font(resolution, size)
+    style = TextStyle(
+        font_family=family_for_role(brand, spec.family_role),
+        japanese_font_family=japanese_family_for_role(brand, spec.family_role),
+        font_size_px=max(8, min(400, size)),
+    )
+    faces = build_face_set(style, size, text=cased)
+    mixed = faces.japanese is not None
 
     available = max(1, int(frame_width * max_width_fraction) - 2 * padding)
-    lines = wrap_text(_apply_role_case(text, role), font, available)
+    if mixed:
+        lines = wrap_runs(cased, faces, available)
+    else:
+        lines = wrap_text(cased, faces.latin, available)
 
-    ascent, descent = font.getmetrics()
+    if mixed:
+        ascent, descent = line_metrics(faces)
+    else:
+        ascent, descent = faces.latin.getmetrics()
     line_height = ascent + descent
     spacing = spec.line_spacing_px(frame_height)
 
@@ -346,8 +420,11 @@ def measure_role(
     for line in lines:
         if not line:
             continue
-        left, _, right, _ = font.getbbox(line)
-        text_width = max(text_width, right - left)
+        if mixed:
+            text_width = max(text_width, measure_runs(line, faces))
+        else:
+            left, _, right, _ = faces.latin.getbbox(line)
+            text_width = max(text_width, right - left)
 
     height = len(lines) * line_height + max(0, len(lines) - 1) * spacing
     return TextMetrics(

@@ -29,10 +29,20 @@ typography:
   #   primary   - titles, body, lower thirds, captions
   #   secondary - quoted material, which the serif distinguishes typographically
   #   accent    - small uppercase labels and eyebrows
+  #
+  # `japanese_family` is the face that draws Japanese runs for the role. The
+  # pairing is a register judgement, which is why it lives here: Noto Sans JP
+  # beside the geometric sans, Noto Serif JP beside the serif so a Japanese
+  # quotation stays typographically a quotation. The accent role maps to the
+  # sans deliberately and visibly — Silkscreen is a pixel face with no kana,
+  # and a declared cross-register mapping is honest where a silent one is not.
   proposed_fonts:
     - family: Space Grotesk
       role: primary
+      japanese_family: Noto Sans JP
     - family: IBM Plex Serif
       role: secondary
+      japanese_family: Noto Serif JP
     - family: Silkscreen
       role: accent
+      japanese_family: Noto Sans JP

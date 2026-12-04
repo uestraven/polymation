@@ -270,11 +270,20 @@ class TextStyle(PolymationModel):
     """Typography and box styling for a text overlay.
 
     ``font_family`` is a *reference*; availability is resolved at render time
-    and a substitution is reported rather than hidden. Final brand typography is
-    M0.3 work.
+    and a substitution is reported rather than hidden.
+
+    ``japanese_font_family`` names the face used for Japanese runs within the
+    same string, so ``1995年 — Super Famicom`` sets the Latin in the brand face
+    and only the counter in the Japanese one. Unset means this style cannot set
+    Japanese: the renderer reports the uncovered characters rather than drawing
+    tofu boxes, and timeline validation rejects it. Recorded on the style rather
+    than looked up from the brand at render time so the timeline document states
+    exactly which faces a render used — which is also what makes the pair part
+    of the cache key.
     """
 
     font_family: str = Field(default="Space Grotesk", min_length=1, max_length=128)
+    japanese_font_family: str | None = Field(default=None, min_length=1, max_length=128)
     font_size_px: int = Field(default=48, ge=8, le=400)
     color: str = Field(default="palette:parchment_cream")
     background_color: str | None = None

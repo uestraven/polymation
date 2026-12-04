@@ -63,10 +63,19 @@ class ColorPalette(PolymationModel):
 
 
 class ProposedFont(PolymationModel):
-    """A font the brand direction proposes. Availability is checked separately."""
+    """A font the brand direction proposes. Availability is checked separately.
+
+    ``japanese_family`` names the face that draws Japanese runs for this role.
+    It is configuration rather than code because the pairing is an editorial
+    decision: which Japanese face sits beside which Latin one is a judgement
+    about register, and a rebrand must be able to change it without a code
+    change. Leaving it unset means this role cannot set Japanese, which
+    validation reports rather than silently substituting.
+    """
 
     family: str = Field(min_length=1, max_length=128)
     role: str = Field(min_length=1, max_length=32)
+    japanese_family: str | None = Field(default=None, min_length=1, max_length=128)
 
 
 class Typography(PolymationModel):

@@ -763,7 +763,16 @@ def test_hostile_overlay_text_renders_through_a_real_encode(
                         span=FrameSpan(start_frame=0, duration_frames=15),
                         anchor=Anchor.MIDDLE_CENTER,
                         text=hostile,
-                        style=TextStyle(font_size_px=48, color="#FFFFFF"),
+                        # The Japanese face is declared because the hostile
+                        # string contains Japanese. Before M0.3.1 this test
+                        # passed while rendering 日本語 as three replacement
+                        # boxes: the escaping claim held, but the text was
+                        # unreadable and nothing said so.
+                        style=TextStyle(
+                            font_size_px=48,
+                            color="#FFFFFF",
+                            japanese_font_family="Noto Sans JP",
+                        ),
                     )
                 ],
             )

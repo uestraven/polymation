@@ -14,12 +14,15 @@ from __future__ import annotations
 
 from polymation.media.checksum import sha256_file
 from polymation.projects.store import ProjectBundle
+from polymation.rendering.fixtures import resolve_font
+from polymation.rendering.glyphs import contains_japanese, missing_for_text
 from polymation.rendering.profiles import RenderProfile
 from polymation.schemas.assets import AssetType, MediaAsset
 from polymation.schemas.timeline import (
     AudioRole,
     CompositionShot,
     CompositionTimeline,
+    Overlay,
     OverlayKind,
     ShortSourcePolicy,
     ShotFitMode,
@@ -145,6 +148,7 @@ def _check_scene(
 
     for overlay in scene.all_overlays():
         _check_overlay_placement(timeline, overlay.overlay_id, overlay, profile, report)
+        _check_overlay_glyphs(overlay, report, location)
         if overlay.kind is OverlayKind.IMAGE and overlay.image_asset_id is not None:
             asset = assets.get(overlay.image_asset_id)
             if asset is None:
@@ -333,6 +337,47 @@ def _check_upscale(
             f"larger source or less zoom.",
             location=location,
         )
+
+
+def _check_overlay_glyphs(overlay: Overlay, report: ValidationReport, location: str) -> None:
+    """Reject overlay text whose characters no declared face can draw.
+
+    Checked here as well as at render time so a three-minute render fails in
+    milliseconds instead of after encoding. Both use
+    :func:`missing_for_text`, so the two cannot disagree about what is
+    renderable — a validator stricter than the renderer blocks a good timeline,
+    and one laxer lets a render die halfway through.
+
+    The case this catches in practice is Japanese text on a style with no
+    ``japanese_font_family``: the render would otherwise emit a row of
+    replacement boxes that conforms perfectly to the output specification.
+    """
+    if not overlay.is_text or overlay.text is None:
+        return
+
+    latin = resolve_font(overlay.style.font_family).path
+    japanese = (
+        resolve_font(overlay.style.japanese_font_family).path
+        if overlay.style.japanese_font_family is not None
+        else None
+    )
+    missing = missing_for_text(overlay.text, latin_path=latin, japanese_path=japanese)
+    if not missing:
+        return
+
+    characters = " ".join(missing[:12])
+    remedy = (
+        "Declare japanese_font_family on the style, or set the role's "
+        "japanese_family in channels/<id>/brand.yaml."
+        if japanese is None and contains_japanese(overlay.text)
+        else "No declared face has a glyph for them."
+    )
+    report.error(
+        "overlay_text_has_unrenderable_characters",
+        f"Overlay {overlay.overlay_id!r} contains {len(missing)} character(s) that "
+        f"would render as replacement boxes: {characters}. {remedy}",
+        location=location,
+    )
 
 
 def _check_overlay_placement(

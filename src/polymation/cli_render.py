@@ -881,15 +881,23 @@ def brand_templates(
     With ``--output``, also renders each card to a PNG so the brand can be
     judged by eye rather than by description.
     """
+    import tempfile
+
     from polymation.branding.showcase import SAMPLE_CONTENT, build_showcase, render_showcase
 
     resolved = _resolve_workspace(workspace)
     channel_config = load_channel_config(resolved, channel)
-    results = build_showcase(channel_config.brand)
 
     written: list[Path] = []
-    if output is not None:
-        written = render_showcase(channel_config.brand, results, output)
+    with tempfile.TemporaryDirectory(prefix="polymation-showcase-") as scratch:
+        # The media-bearing templates need generated stand-in media. It is a
+        # by-product of reviewing, not an artefact, so it goes to a temporary
+        # directory rather than into the workspace.
+        fixtures_dir = Path(output / ".fixtures") if output is not None else Path(scratch)
+        cards = build_showcase(channel_config.brand, fixtures_dir=fixtures_dir)
+        results = [card.result for card in cards]
+        if output is not None:
+            written = render_showcase(channel_config.brand, cards, output)
 
     if as_json:
         _echo_json(
@@ -907,7 +915,7 @@ def brand_templates(
             warnings = [f for f in result.findings if f.severity is Severity.WARNING]
             colour = typer.colors.RED if errors else typer.colors.GREEN
             typer.secho(
-                f"  {result.template.value:<14} {len(result.overlays):>2} overlay(s)  "
+                f"  {result.template.value:<20} {len(result.overlays):>2} overlay(s)  "
                 f"{len(errors)} error(s)  {len(warnings)} warning(s)",
                 fg=colour,
             )
