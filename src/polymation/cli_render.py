@@ -1011,3 +1011,93 @@ def brand_showcase(
         f"wordmark remain provisional and unapproved.",
         fg=typer.colors.YELLOW,
     )
+
+
+@brand_app.command("specimen")
+def brand_specimen(
+    project_id: Annotated[
+        str | None,
+        typer.Argument(help="Project whose assets to check. Omit to check nothing supplied."),
+    ] = None,
+    channel: Annotated[str, typer.Option("--channel", help="Channel identifier.")] = (
+        DEFAULT_CHANNEL_ID
+    ),
+    workspace: WorkspaceOption = None,
+    as_json: JsonOption = False,
+) -> None:
+    """Report whether a 30-second creative specimen can be produced.
+
+    The specimen needs approved imagery. Synthetic geometric fixtures are not a
+    substitute and will not be presented as one, so this reports the gap rather
+    than filling it. Exits 3 when required inputs are missing, so a pipeline
+    cannot mistake a blocked specimen for a finished one.
+    """
+    from polymation.branding.specimen import SPECIMEN_INPUTS, check_readiness
+    from polymation.schemas.assets import AssetCollection
+    from polymation.schemas.base import utc_now
+    from polymation.schemas.rights import RightsLedger
+
+    resolved = _resolve_workspace(workspace)
+    channel_config = load_channel_config(resolved, channel)
+
+    if project_id is None:
+        now = utc_now()
+        assets = AssetCollection(project_id="(none)", created_at=now, updated_at=now)
+        rights = RightsLedger(project_id="(none)", created_at=now, updated_at=now)
+        source = "no project supplied"
+    else:
+        bundle = ProjectStore(resolved).load(project_id)
+        assets, rights = bundle.assets, bundle.rights
+        source = f"project {project_id}"
+
+    readiness = check_readiness(assets, rights)
+
+    if as_json:
+        _echo_json(
+            {
+                "channel_id": channel_config.channel_id,
+                "source": source,
+                "requirements": [item.to_dict() for item in SPECIMEN_INPUTS],
+                **readiness.to_dict(),
+                "summary": readiness.summary(),
+            }
+        )
+    else:
+        typer.secho(f"Creative specimen readiness — {source}", bold=True)
+        typer.echo("")
+        for status in readiness.statuses:
+            requirement = status.requirement
+            if status.satisfied:
+                mark, colour = "ok  ", typer.colors.GREEN
+            elif requirement.optional:
+                mark, colour = "none", typer.colors.YELLOW
+            else:
+                mark, colour = "MISSING", typer.colors.RED
+            typer.secho(
+                f"  [{mark}] {requirement.kind.value:<26} {requirement.beat}",
+                fg=colour,
+            )
+            if not status.satisfied:
+                typer.echo(f"           {requirement.guidance}")
+            if status.blocked_by_rights:
+                typer.secho(
+                    f"           {len(status.blocked_by_rights)} matching asset(s) have "
+                    f"unresolved rights and cannot be shown",
+                    fg=typer.colors.YELLOW,
+                )
+        typer.echo("")
+        typer.secho(
+            readiness.summary(),
+            fg=typer.colors.GREEN if readiness.ready else typer.colors.RED,
+            bold=True,
+        )
+        if not readiness.ready:
+            typer.echo("")
+            typer.echo(
+                "  Supply approved material with `polymation asset import`. Nothing is "
+                "downloaded automatically: franchise media needs rights a human has "
+                "established, which this platform records and never decides."
+            )
+
+    if not readiness.ready:
+        raise typer.Exit(ExitCode.VALIDATION_FAILED)

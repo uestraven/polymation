@@ -192,14 +192,16 @@ def run_benchmark() -> Results:
         # A brand colour reaches rendered pixels, so every scene must rebuild.
         brand_file = workspace.root / "channels" / "polymation" / "brand.yaml"
         original_brand = brand_file.read_text(encoding="utf-8")
+        # Edit an approved colour in the scratch workspace only. The repository's
+        # own brand.yaml is never touched, and the original is restored below.
         brand_file.write_text(
-            original_brand.replace("vermilion: '#C94436'", "vermilion: '#B03A2E'").replace(
-                'vermilion: "#C94436"', 'vermilion: "#B03A2E"'
-            ),
+            original_brand.replace("anime_pink: '#FF4F92'", "anime_pink: '#FF0000'"),
             encoding="utf-8",
         )
         palette_changed = load_channel_config(workspace, "polymation")
-        if palette_changed.brand.palette.vermilion == channel.brand.palette.vermilion:
+        if palette_changed.brand.palette.get("anime_pink") == channel.brand.palette.get(
+            "anime_pink"
+        ):
             results.notes.append(
                 "The palette edit did not take effect, so its cache behaviour was "
                 "NOT measured. The quoting in brand.yaml probably changed."
@@ -217,7 +219,7 @@ def run_benchmark() -> Results:
                 )
         results.measurements.append(palette)
         brand_file.write_text(original_brand, encoding="utf-8")
-        results.notes.append("The approved provisional palette was restored after measuring.")
+        results.notes.append("The approved palette was restored after measuring.")
 
         # --- change the font dependency ------------------------------------
         # The cache keys on font *content*, so touching the bytes must

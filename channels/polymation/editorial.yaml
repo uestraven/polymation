@@ -28,7 +28,12 @@ content_pillars:
   - id: short_form_hook
     name: Short-Form Hooks
 
+# Revised in M0.3.2: entertainment first, education through entertainment.
+# `entertainment` and `enthusiasm` are new; accuracy and analysis are unchanged,
+# because a conversational voice is not permission to be vague.
 editorial_principles:
+  - entertainment
+  - enthusiasm
   - curiosity
   - accuracy
   - brevity

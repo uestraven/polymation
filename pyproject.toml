@@ -71,6 +71,9 @@ ignore = [
 "src/polymation/rendering/brand_film.py" = ["RUF001", "RUF002", "RUF003"]
 "tests/test_brand_film.py" = ["S101", "S108", "RUF001", "RUF002", "RUF003"]
 "tests/test_layouts.py" = ["S101", "S108", "RUF001", "RUF002", "RUF003"]
+"tests/test_brand_redesign.py" = ["S101", "S108", "RUF001", "RUF002", "RUF003"]
+"scripts/review_package_m032.py" = ["S101", "RUF001", "RUF002", "RUF003"]
+"src/polymation/branding/specimen.py" = ["RUF001", "RUF002", "RUF003"]
 
 [tool.pytest.ini_options]
 minversion = "8.0"

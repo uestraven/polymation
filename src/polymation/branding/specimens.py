@@ -141,7 +141,7 @@ def typography_specimen(brand: ChannelBrand, destination: Path) -> Specimen:
     work_dir = destination.parent / f".{destination.stem}-work"
     work_dir.mkdir(parents=True, exist_ok=True)
 
-    scheme = scheme_for(Surface.DARK, brand)
+    scheme = scheme_for(Surface.PRIMARY, brand)
     margin = 72
     gutter = 40
     column = (SHEET_WIDTH - 2 * margin - gutter) // 2
@@ -250,7 +250,7 @@ def palette_specimen(brand: ChannelBrand, destination: Path) -> Specimen:
     work_dir = destination.parent / f".{destination.stem}-work"
     work_dir.mkdir(parents=True, exist_ok=True)
 
-    scheme = scheme_for(Surface.DARK, brand)
+    scheme = scheme_for(Surface.PRIMARY, brand)
     margin = 72
     names = brand.palette.names
     swatch = 240
@@ -309,7 +309,7 @@ def palette_specimen(brand: ChannelBrand, destination: Path) -> Specimen:
             outline=resolve_rgb(scheme.secondary_text, brand),
             width=2,
         )
-        role = "decorative only" if is_decorative_only(spec) else "text-bearing surface"
+        role = "decorative only" if is_decorative_only(spec, brand) else "text-bearing surface"
         _draw_label(
             image,
             brand,
@@ -451,7 +451,7 @@ def layout_stress_specimen(brand: ChannelBrand, destination: Path) -> Specimen:
     rows = (len(cells) + columns - 1) // columns
     label_height = 40
 
-    scheme = scheme_for(Surface.DARK, brand)
+    scheme = scheme_for(Surface.PRIMARY, brand)
     image = Image.new(
         "RGB",
         (columns * cell_width, rows * (cell_height + label_height)),

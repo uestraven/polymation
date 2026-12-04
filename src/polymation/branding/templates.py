@@ -477,7 +477,9 @@ def title_card(
             image_asset_id=image_asset_id,
             panel=panel,
             brand=brand,
-            gradient=None,
+            # The opening's text is anchored low, so it gradients: that leaves
+            # the top of the subject clean, which a flat veil would dim.
+            gradient=GradientDirection.FROM_BOTTOM,
         )
         over_media = False  # _add_imagery already drew the scrim
 
@@ -1099,7 +1101,7 @@ def end_card(
     panel: str | None = None,
     accent: str | None = None,
 ) -> TemplateResult:
-    """A closing card: a vermilion accent edge, optional wordmark, headline, note."""
+    """A closing card: an accent edge, optional wordmark, headline and note."""
     panel, accent = _brand_defaults(brand, panel=panel, accent=accent)
     result = TemplateResult(template=TemplateName.END_CARD, background_color=panel)
     if image_asset_id is not None:

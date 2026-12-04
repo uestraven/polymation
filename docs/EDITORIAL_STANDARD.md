@@ -3,6 +3,13 @@
 What a Polymation video must be, and what the software must therefore support.
 This is the reference `docs/PROJECT_PLAN.md` M0.4 reviews a pilot against.
 
+**Revised in M0.3.2.** The standard is **entertainment first, education through
+entertainment**. The previous version was accurate about the subject and wrong
+about the register: it read as a specification for a documentary service, and the
+owner's feedback was that the channel must feel like entertainment made by
+passionate fans rather than an academic presentation. Accuracy requirements are
+unchanged — a conversational voice is not permission to be vague.
+
 ---
 
 ## 1. Remit
@@ -15,7 +22,18 @@ produced them.
 
 The channel's subject is **craft**, not trivia. A video should leave a viewer
 understanding *how* something was made or *why* it works, not merely that it
-exists.
+exists — and should be fun to watch while doing it.
+
+**Audience.** Gamers, anime enthusiasts, JRPG fans, retro entertainment
+enthusiasts and nerd culture generally. People who already love this material and
+want to understand it better. Not researchers, not newcomers who need everything
+defined, and not a general audience that has to be sold on the premise.
+
+**Voice.** Enthusiastic, energetic, nostalgic, playful, knowledgeable,
+accessible. A friend who knows a lot about this and is excited to show you
+something — not a lecturer, and not a hype channel either. Enthusiasm comes from
+the material being genuinely interesting, which means the analysis has to be
+real.
 
 | Format | Duration | Purpose |
 |---|---|---|
@@ -93,31 +111,98 @@ precisely so the edit is not forced to match the script one-to-one.
 
 ## 5. Narration
 
+**The register, by example.** This is the difference the M0.3.2 revision is
+about, and it is easier to show than to specify.
+
+Rejected:
+
+> "Chrono Trigger's approach to narrative progression demonstrates a
+> sophisticated integration of character development and interactive
+> world-building."
+
+Preferred:
+
+> "Chrono Trigger does something that a lot of modern RPGs still struggle with.
+> It makes you want to explore without drowning you in side quests or a map
+> covered in question marks. And somehow, it pulled this off back in 1995."
+
+Both say something true. The first says it *about* the audience; the second says
+it *to* them. Note what the second does: a concrete comparison to something the
+viewer has felt, a specific mechanism, and a date that lands as a surprise. It is
+not less rigorous — it is the same claim, earned.
+
+**Rules.**
+
 - Written to be spoken. Read it aloud; if it trips, rewrite it.
-- Plain language. A technical term earns its place by being defined once and
-  then used.
-- No manufactured hype, no rhetorical questions used as filler, no "but what if
-  I told you".
+- Plain language, and contractions are fine. "It doesn't" beats "it does not".
+- Short sentences. One idea each. A sentence that needs a comma splice to hold
+  together is two sentences.
+- Say the specific thing. "A map covered in question marks" beats "excessive
+  waypoint density"; "it pulled this off in 1995" beats "the implementation
+  predates comparable systems".
+- **No academic constructions**: "demonstrates a sophisticated integration of",
+  "serves to illustrate", "it is worth noting that", "this approach exemplifies".
+  If a sentence could open a conference paper, cut it.
+- **No manufactured hype either**: no "but what if I told you", no "this changed
+  everything forever", no rhetorical questions as filler. Hype and academic
+  hedging are the same failure — both substitute tone for substance.
+- Enthusiasm is allowed to be explicit. "This still blows my mind" is fine if it
+  is true and the next sentence explains why.
 - Japanese titles, names and terms are pronounced correctly. Every one gets a
   `PronunciationNote`. Where a work has both an original and a localised title,
   use the one the audience knows and give the other once.
 - Narration is `draft` until a human approves it. AI-drafted narration, if ever
   used (M2), stays `draft` until then — approval is a human act.
 
+**What conversational does not license.** This is the part that matters most.
+
+- A date, a studio, a staff credit or a sales figure is still sourced, still
+  verified, and still wrong if it is wrong. Casual delivery does not lower the
+  bar.
+- No invented anecdotes, no "apparently" standing in for a citation, no
+  half-remembered development stories presented as fact.
+- No exaggerated historical claims. "The first game to do this" needs evidence;
+  "one of the first" usually does too. "It felt like nothing else at the time"
+  is a claim about reception and needs a source or needs marking as opinion.
+- Opinion is welcome and must be audible *as* opinion. "I think this is the best
+  use of the mechanic" is fine; "this is the best use of the mechanic" is a claim.
+
 ---
 
 ## 6. Visuals
 
-- Every shot earns its place. Stock footage that merely fills time is cut.
-- Archival 4:3 material is **pillarboxed, never stretched**. The renderer's
-  `contain` fit mode guarantees this, and the demonstration exists partly to
-  prove it.
-- On-screen text is legible at phone size: large enough, high enough contrast,
-  on screen long enough to read twice.
+**Imagery first.** A video about games and anime should be mostly games and
+anime. The composition starts from the footage or artwork; text annotates it.
+This inverts the previous standard, which assumed text was the primary element
+and treated imagery as support — and produced slides.
+
+- **Every shot earns its place.** Footage that merely fills time is cut.
+- **Lead with the subject.** A card with a large empty background is a card
+  missing its subject. Templates support full-bleed imagery with text
+  protection; use it.
+- **Protect text over imagery, do not box it.** A scrim or veil, not a panel
+  with a border. `guaranteed_contrast_over_veil` gives a floor that holds over
+  any image; an unprotected composition guarantees nothing.
+- **Bold typography, concise text.** A title is a statement, not a caption. If a
+  card needs a paragraph, it needs narration instead.
+- Archival 4:3 material is **pillarboxed, never stretched**, and the bars are
+  the brand's own surface rather than black.
+- **No unnecessary borders around footage.** Framing is for when the material
+  needs separating from the background, not a default.
 - Comparisons are fair. Matched capture conditions, no cherry-picked worst case
   against a best case.
-- Brand colours and typography come from `channels/polymation/brand.yaml`. If a
-  brand font is unavailable, the tooling says so rather than implying fidelity.
+- On-screen text is legible at phone size: large enough, high enough contrast,
+  on screen long enough to read twice. Checked, not assumed.
+- Accent colours direct attention — annotation marks, event ticks, callouts. The
+  accents are the channel's energy; use them on purpose, not as decoration that
+  obscures the subject.
+- Brand colours and typography come from `channels/<id>/brand.yaml`. Code names
+  no colour. If a brand font is unavailable, the tooling says so rather than
+  implying fidelity.
+
+**Avoid:** corporate slide layouts, large empty backgrounds, excessively
+restrained typography, repetitive information cards, academic presentation
+conventions, decorative elements that obscure the subject.
 
 ---
 
