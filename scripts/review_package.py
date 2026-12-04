@@ -299,7 +299,8 @@ def write_review_notes(
         "| `template-inventory.json` | Per-template overlays and findings |",
         "| `brand-report.json` | Typography, type scale, surfaces, palette |",
         "| `font-provenance.json` | Every vendored font, with checksums |",
-        "| `benchmark.json` | Render timings and cache behaviour |",
+        "| `showcase-benchmark.json` | Showcase render timings and cache invalidation |",
+        "| `benchmark.json` | Engine benchmark: frame-exactness and A/V sync |",
         "",
         "## Reproducing this package",
         "",
@@ -365,6 +366,14 @@ def assemble(*, skip_render: bool, make_zip: bool) -> list[Step]:
     )
     for name in ("template-inventory.json", "brand-report.json", "font-provenance.json"):
         steps.append(Step(name, REVIEW_DIR / name))
+
+    # The showcase benchmark is the one that measures *this* milestone; the
+    # engine benchmark is included too because the cache behaviour it proves is
+    # what makes the showcase timings meaningful.
+    showcase_benchmark = REPOSITORY_ROOT / "showcase-benchmark.json"
+    if showcase_benchmark.is_file():
+        shutil.copy2(showcase_benchmark, REVIEW_DIR / "showcase-benchmark.json")
+        steps.append(Step("showcase-benchmark.json", REVIEW_DIR / "showcase-benchmark.json"))
 
     benchmark = REPOSITORY_ROOT / "benchmark.json"
     target = REVIEW_DIR / "benchmark.json"
