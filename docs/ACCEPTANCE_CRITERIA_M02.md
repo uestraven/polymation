@@ -210,6 +210,10 @@ Seven primitives: `title`, `subtitle`, `lower_third`, `info_text`, `image`,
 rectangle, pixel offsets scaled between profiles, configurable size, colours,
 opacity, start and end timing, wrapping, and a line budget.
 
+> **Correction, 2026-12-04:** offsets scaled, but font size, padding and line
+> spacing did not, so preview text was oversized relative to final. A real
+> defect this evaluation missed; fixed in M0.3 (D-021, C14).
+
 `test_an_overlay_appears_only_within_its_span` samples the frame centre at
 0.5 s, 1.5 s and 2.5 s for an overlay spanning frames 30–59, and asserts
 absent/present/absent. **52 tests** in `test_text_overlays.py`, including all
@@ -688,3 +692,11 @@ Qualifications to read alongside the table:
 
 M0.2 is ready for independent review. **M0.3 is not authorized and has not been
 started.**
+
+> Historical note, added 2026-12-04: M0.3 was subsequently authorized by the
+> owner and is now complete. This matrix is left as it was evaluated on
+> 2026-11-25, with one correction: **B10's "pixel offsets scaled between
+> profiles" was true but incomplete** — font sizes, padding and line spacing did
+> *not* scale, so preview text was oversized relative to final. This evaluation
+> did not catch it. Fixed in M0.3 (D-021); see C14 in
+> [`ACCEPTANCE_CRITERIA_M03.md`](ACCEPTANCE_CRITERIA_M03.md).

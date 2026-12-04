@@ -15,7 +15,8 @@ suggestions; a change that violates them should not be proposed.
   `docs/PROJECT_PLAN.md` for what is deferred and why.
 - **Do not expand scope silently.** If a task cannot be completed within the
   approved scope, say so and stop, rather than widening the change.
-- The explicit out-of-scope list for M0.1 is in `docs/DEVELOPMENT_STATUS.md`.
+- The explicit out-of-scope list for the current milestone is in
+  `docs/DEVELOPMENT_STATUS.md` §3.
 
 ## 2. Approved architecture
 
@@ -159,7 +160,7 @@ evidence that a stage was approved.
 
 ## 7. Credentials and security
 
-- M0.1 requires no credentials. Do not add any.
+- No milestone through M0.3 requires credentials. Do not add any.
 - Never commit secrets. `.env` is git-ignored; `.env.example` holds only
   placeholders and comments.
 - Never read a credential into a manifest, a log line or an error message.

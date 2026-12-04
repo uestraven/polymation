@@ -152,6 +152,50 @@ jobs:
       - name: Validate the demonstration project
         run: uv run polymation validate demo-technical-fixture --json
 
+      # --- M0.3 branding -----------------------------------------------------
+
+      - name: Brand typography resolves to the vendored faces
+        # Exits 3 if a declared face is missing or a family lacks its OFL.txt.
+        # This is the check that keeps vendored fonts correctly licensed.
+        run: uv run polymation brand fonts
+
+      - name: Assert no brand role falls back to a substitute
+        run: |
+          uv run polymation brand fonts --json > brand-fonts.json
+          uv run python - <<'PY'
+          import json, sys
+          data = json.load(open("brand-fonts.json"))
+          if not data["typography_resolved"]:
+              print("::error::a brand role fell back to a substitute typeface")
+              for face in data["faces"]:
+                  if face["is_fallback"]:
+                      print(f"  fallback: {face['family']} {face['weight']}")
+              sys.exit(1)
+          if not data["vendored_audit"]["ok"]:
+              print("::error::the vendored font set is incomplete")
+              sys.exit(1)
+          print(f"All {len(data['faces'])} brand faces resolve to vendored files.")
+          PY
+
+      - name: Palette contrast report
+        run: uv run polymation brand contrast --json > brand-contrast.json
+
+      - name: Build and render every card template
+        # Exits 3 if any template produces a legibility error.
+        run: uv run polymation brand templates --output brand-cards
+
+      - name: Upload the brand card renders
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: brand-templates
+          path: |
+            brand-cards/*.png
+            brand-fonts.json
+            brand-contrast.json
+          if-no-files-found: warn
+          retention-days: 14
+
       # --- M0.2 composition engine -------------------------------------------
 
       - name: Build the engineering reference fixture

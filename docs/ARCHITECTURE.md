@@ -1,6 +1,6 @@
 # Architecture
 
-Status: current as of M0.2. Everything described here is implemented unless
+Status: current as of M0.3. Everything described here is implemented unless
 explicitly marked as a future extension point.
 
 For how to *use* the composition engine — timeline authoring, fit modes, motion,
@@ -91,6 +91,10 @@ become an import cycle.
 | `projects/locking.py` | Advisory project locks with stale-lock recovery. |
 | `projects/journal.py` | Write-ahead journal for recoverable multi-document writes. |
 | `validation/findings.py` | Dependency-free finding types, shared by every layer. |
+| `branding/typography.py` | The vendored font set, the type scale, font resolution and text measurement. |
+| `branding/legibility.py` | Contrast, minimum size, on-screen duration and safe-area computation. |
+| `branding/templates.py` | The five card templates and the caption style, built from brand data. |
+| `branding/showcase.py` | Rendering every card so the brand can be reviewed by eye. |
 
 ---
 
@@ -349,6 +353,23 @@ normalisation; SRT import, export and burn-in; cuts, fades to and from black,
 and within-scene crossfades; two output profiles; content-addressed per-scene
 and per-assembly caching; advisory locking and journalled writes.
 
+### What M0.3 adds
+
+A **branding layer above** the engine, not inside it. `branding/` produces
+`Overlay` lists and `TextStyle`s from `ChannelBrand`; the renderer is unchanged.
+The dependency runs one way — `branding` imports `rendering`, never the reverse
+— so templates cannot become a second rendering path, and a render does not
+depend on a template existing.
+
+One engine change was required, and it was a bug fix rather than a feature:
+`scale_style` in `rendering/overlays.py` now scales a style's font size, padding
+and line spacing with the profile, as offsets already were (D-021).
+
+The vendored fonts live in `branding/fonts/`, but `rendering/fixtures.py`
+searches that directory first and computes the path itself rather than importing
+`branding.typography` — which imports `fixtures` — so the font set is shared
+without a cycle.
+
 ### What it deliberately does not do
 
 - **Cross-scene crossfades.** They would couple adjacent scenes and break
@@ -364,6 +385,13 @@ and per-assembly caching; advisory locking and journalled writes.
 - **Caption generation.** Externally supplied SRT only; no transcription, no
   speech alignment.
 - **Text-to-speech.** Narration is supplied, or a synthetic tone in fixtures.
+- **Animated templates.** A card holds still for its span. Motion graphics,
+  typewriter reveals and animated lower thirds are not modelled.
+- **CJK typography.** No vendored face covers Japanese; see
+  `DEVELOPMENT_STATUS.md`.
+- **Automatic colour correction.** A palette pair that fails contrast is
+  reported for the owner to decide, never silently adjusted. Choosing *text* per
+  surface is in scope; changing the brand's colours is not.
 
 ### Why scenes render independently
 
@@ -395,7 +423,8 @@ also shown catching a planted violation:
 
 - One Typer app. M0.1 sub-apps: `asset`, `rights`, `demo`. M0.2 adds
   `timeline`, `cache` and `reference` sub-apps plus top-level `render` and
-  `inspect`, defined in `cli_render.py` so `cli.py` stays navigable.
+  `inspect`, defined in `cli_render.py` so `cli.py` stays navigable. M0.3 adds
+  the `brand` sub-app (`fonts`, `contrast`, `templates`) in the same module.
 - Every command: resolve workspace → load channel/project → call a library
   function → format output. Logic that a test might want to call directly lives
   in the library, not in the command.
@@ -426,9 +455,9 @@ Where later milestones are expected to attach. Nothing below is implemented.
 
 | Milestone | Extension point |
 |---|---|
-| M0.3 templates | `rendering/overlays.py` already consumes `ChannelBrand` and a `TextStyle`; a template layer would compose overlays from brand data rather than per-project styling. `FALLBACK_FONT_FAMILIES` is where an acquired brand font would land. |
-| M0.3 typography | `resolve_font` reports substitution; installing licensed brand fonts changes behaviour with no code change, and invalidates every scene cache automatically because the font checksum is in the key. |
-| M0.4 pilot | The engine is the deliverable it exercises. `ShortSourcePolicy` and `validate_timeline`'s warnings are the places real material will press first. |
+| CJK typography | `VENDORED_FONT_ROOT` is where a Japanese face lands. Dropping Noto Sans JP in and naming it in `VENDORED_FACES` changes behaviour with no code change, and invalidates every scene cache automatically because the font checksum is in the key. |
+| More templates | `TemplateName` and the `TypeRole` scale are the seam. A new card is a function returning a `TemplateResult`; it inherits measurement, legibility checking and the showcase renderer. |
+| M0.4 pilot | The engine and the template layer are the deliverables it exercises. `ShortSourcePolicy` and `validate_timeline`'s warnings are the places real material will press first. |
 | M1 research | `ScriptDocument.claims` (`FactualClaim`, with `source` and `verification`). |
 | M2 script/storyboard generation | `compile_timeline` is the seam: anything that produces a valid storyboard gets a timeline for free. `NarrationStatus` already separates draft from approved. |
 | M3 narration | `AudioRole.NARRATION` and the audio bus system exist; a TTS integration would import audio and place segments. `Ducking` is already configurable per project. |

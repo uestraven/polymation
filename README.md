@@ -9,16 +9,22 @@ Polymation Studio is the production *engine* — a reusable local toolchain for
 research, scripting, media management, rights tracking, rendering and (much
 later) packaging. It is not a content bot, and it does not publish anything.
 
-**Current milestone: M0.2 — Core Video Composition & Rendering Engine.**
+**Current milestone: M0.3 — Branding and Visual Templates.**
 
 M0.1 delivered the foundation: project scaffolding, versioned data contracts,
 media import with provenance, validation, and a narrow FFmpeg demonstration.
 
-M0.2 replaces that demonstration with a real composition engine — a frame-exact
+M0.2 replaced that demonstration with a real composition engine — a frame-exact
 timeline, video and still sources, pan and zoom, timed overlays, independent
 audio buses with ducking and loudness normalisation, SRT captions, two output
 profiles, and content-addressed per-scene caching so editing one scene
 re-renders one scene.
+
+M0.3 adds the visual language above it: the brand typefaces are vendored so they
+resolve everywhere, a type scale defined in fractions of frame height, five card
+templates built from brand configuration, and legibility and safe-area rules
+that are computed and reported rather than assumed. The palette and wordmark
+remain **provisional** owner decisions, and the tooling says so.
 
 See [`docs/COMPOSITION.md`](docs/COMPOSITION.md) for how to use it,
 [`docs/DEVELOPMENT_STATUS.md`](docs/DEVELOPMENT_STATUS.md) for exactly what is
@@ -147,7 +153,16 @@ polymation inspect VIDEO_PATH [--profile final] [--expect-duration 180]
 
 # Engineering reference fixture (M0.2)
 polymation reference build [--recreate]
+
+# Branding (M0.3)
+polymation brand fonts                            # which file backs each role
+polymation brand contrast                         # every palette pair, measured
+polymation brand templates --output brand-cards   # build AND render every card
 ```
+
+`brand fonts` exits 3 if a declared face is missing or a family lacks its
+licence; `brand templates` exits 3 if any card produces a legibility error. Both
+run in CI.
 
 ### Exit codes
 
@@ -241,6 +256,24 @@ deliberately unreviewed.
 
 ---
 
+## Reviewing the brand (M0.3)
+
+```bash
+polymation brand templates --output brand-cards
+```
+
+Writes one 1920×1080 PNG per card — title, lower third, quote, comparison, end —
+plus a contact sheet, rendered through the same overlay path a real render uses.
+Then **look at them**. Every programmatic check passes, and two layout defects in
+this milestone were found only by rendering a card and looking at it; checks
+passing is not visual approval.
+
+`polymation brand contrast` prints every palette pair with its measured ratio
+and the best text colour for each background. It reports what the provisional
+palette can and cannot carry; it does not change any colour.
+
+---
+
 ## Testing
 
 ```bash
@@ -289,12 +322,28 @@ These are real gaps, not deferred polish. Full detail with rationale in
   stills only.
 - **No vertical shorts rendering.** The `short` format is a valid manifest
   value; nothing renders it.
-- **No CJK glyphs.** Text is rendered to pixels by Pillow, which is what makes
-  arbitrary text safe — but no installed font on the development host covers
-  CJK, so Japanese text renders as tofu boxes. A real limitation for a channel
-  about Japanese media; installing a CJK font fixes it with no code change.
-- **Brand values and fonts are provisional.** Overlay text uses a substitute
-  typeface and the tooling says so. Final typography is M0.3.
+- **No CJK glyphs.** The vendored brand faces cover Latin-1, Greek and Cyrillic;
+  none covers CJK, so Japanese text renders as tofu boxes. A real limitation for
+  a channel about Japanese media. Noto Sans JP is OFL-licensed and would
+  qualify; at 9.4 MB per face it was kept an install step, and dropping it in
+  fixes the gap with no code change.
+
+**Branding**
+
+- **The palette and wordmark are provisional.** M0.3 resolved the typography,
+  not the brand. Two measured findings constrain the templates today: amber on
+  cream is **1.75:1** (illegible, so nothing chooses it), and vermilion's best
+  available text is **3.79:1**, below the 4.5:1 target. Adjusting the palette is
+  an owner decision; nothing auto-corrects a brand colour.
+- **Cards are static.** No motion graphics, typewriter reveals or animated lower
+  thirds. A card holds still for its span.
+- **No thumbnail template.** The five cards are in-video; a thumbnail has
+  different constraints and is not covered.
+- **Legibility thresholds are an engineering choice.** The formula is WCAG 2.1's;
+  the numbers are adapted for video and documented as ours. No
+  standards-compliance claim is made — and the checks run on a template's
+  declared background, so they cannot tell whether text sits over a busy region
+  of a photograph. Reviewing the render is still required.
 
 **Content and rights**
 
@@ -323,8 +372,9 @@ These are real gaps, not deferred polish. Full detail with rationale in
   size. `--no-verify-checksums` is the escape hatch.
 - **CI has not yet completed successfully.** The workflow is configured and has
   run; the first run failed on a defect in its own assertion step, since fixed.
-  Local and CI validation are reported separately and no claim is made about CI
-  passing until a run goes green.
+  The M0.2 and M0.3 steps have never executed remotely. Local and CI validation
+  are reported separately and no claim is made about CI passing until a run goes
+  green.
 
 ## Documentation
 
@@ -332,11 +382,12 @@ These are real gaps, not deferred polish. Full detail with rationale in
 |---|---|
 | [`docs/PROJECT_PLAN.md`](docs/PROJECT_PLAN.md) | Milestone roadmap, M0.1 through M8 |
 | [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | Module structure, storage model, extension points |
-| [`docs/COMPOSITION.md`](docs/COMPOSITION.md) | Timeline authoring, composition operations, audio, profiles, caching, recovery, benchmarks |
+| [`docs/COMPOSITION.md`](docs/COMPOSITION.md) | Timeline authoring, composition operations, audio, profiles, caching, recovery, benchmarks, brand templates |
 | [`docs/EDITORIAL_STANDARD.md`](docs/EDITORIAL_STANDARD.md) | Editorial principles and accuracy requirements |
 | [`docs/MEDIA_RIGHTS.md`](docs/MEDIA_RIGHTS.md) | Rights policy and how the platform enforces it |
 | [`docs/ACCEPTANCE_CRITERIA.md`](docs/ACCEPTANCE_CRITERIA.md) | M0.1 criteria A01–A24 with evidence |
 | [`docs/ACCEPTANCE_CRITERIA_M02.md`](docs/ACCEPTANCE_CRITERIA_M02.md) | M0.2 criteria B01–B35 with evidence |
+| [`docs/ACCEPTANCE_CRITERIA_M03.md`](docs/ACCEPTANCE_CRITERIA_M03.md) | M0.3 criteria C01–C17 with evidence |
 | [`docs/DECISIONS.md`](docs/DECISIONS.md) | Architectural decisions, with alternatives and consequences |
 | [`docs/DEVELOPMENT_STATUS.md`](docs/DEVELOPMENT_STATUS.md) | Current status, defects, constraints, next action |
 | [`CLAUDE.md`](CLAUDE.md) | Standing instructions for coding agents on this repository |

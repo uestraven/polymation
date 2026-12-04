@@ -1,7 +1,7 @@
 # Project plan
 
 **Authorized through M0.3.** M0.1 and M0.2 are complete and reviewed; M0.3 is
-authorized and in progress. Every milestone from M0.4 onward is *planned* and
+complete and awaiting review. Every milestone from M0.4 onward is *planned* and
 subject to revision: scope, ordering and technology choices may all change once
 the preceding milestone is reviewed. Nothing from M0.4 down should be treated as
 a commitment, and no agent may begin a later milestone without explicit
@@ -13,7 +13,7 @@ Status at a glance:
 |---|---|
 | M0.1 — Foundation and Pilot Workspace | **complete** |
 | M0.2 — Core Video Composition and Rendering | **complete** |
-| M0.3 — Branding and Visual Templates | **authorized, in progress** |
+| M0.3 — Branding and Visual Templates | **complete**, awaiting review |
 | M0.4 — Pilot Production and Creative Validation | planned |
 | M1–M8 | planned, subject to revision |
 
@@ -60,16 +60,17 @@ cache isolation), retiming, and motion on video sources. See
 
 ---
 
-## M0.3 — Branding and Visual Templates — **current**
+## M0.3 — Branding and Visual Templates — **complete**
 
 Production-quality visual language driven by configuration.
 
-Anticipated: a template layer consuming `ChannelBrand`; title, lower-third,
-quote, comparison and end cards; typography system with a resolved font
-dependency (acquire properly licensed brand fonts, or choose families that are
-reliably available); safe-area and legibility rules; caption styling.
+Delivered: a template layer consuming `ChannelBrand`; title, lower-third,
+quote, comparison and end cards; a typography system with the font dependency
+resolved by vendoring three OFL families in-package (D-020); safe-area and
+legibility rules that are computed and reported; caption styling. Evidence:
+[`ACCEPTANCE_CRITERIA_M03.md`](ACCEPTANCE_CRITERIA_M03.md).
 
-Authorized 2026-12-04. The owner decisions this milestone turns on — the final
+Authorized 2026-12-04; completed 2026-12-04. The owner decisions this milestone turns on — the final
 palette, wordmark and typefaces — are recorded as they are made; values in
 `channels/polymation/` remain provisional until then, and the tooling continues
 to say so rather than implying brand fidelity.

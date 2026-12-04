@@ -1,7 +1,7 @@
 # Composition reference
 
 How to author a timeline, what the engine can and cannot do, and how rendering,
-caching and recovery behave. Current as of M0.2.
+caching and recovery behave. Current as of M0.3.
 
 Companion documents: [`ARCHITECTURE.md`](ARCHITECTURE.md) for structure,
 [`DECISIONS.md`](DECISIONS.md) for why each choice was made,
@@ -218,13 +218,40 @@ stand-in for final.
 Text wraps to `max_width_fraction`. A word longer than the available width is
 broken mid-word rather than allowed to overflow.
 
-### Fonts
+### Fonts — resolved as of M0.3
 
-`font_family` is a *reference*. Resolution tries the requested family, then a
-documented fallback chain (DejaVu Sans and similar, chosen for glyph coverage),
-then Pillow's built-in face. **A substitute is always reported**, and the render
-output says the result does not represent brand typography. Final brand
-typography is M0.3.
+The three brand families are **vendored** under
+`src/polymation/branding/fonts/`, under the SIL OFL 1.1 (D-020), so they resolve
+for real wherever the package is installed — including CI, which has no system
+fonts at all. Every role now resolves to a brand face, and a render may honestly
+claim brand typography for the first time.
+
+Resolution order: the vendored brand face, then a same-named system font, then
+the documented fallback chain (DejaVu and similar, for glyph coverage), then
+Pillow's built-in face. **A substitute is still always reported** — the honesty
+machinery is unchanged; it simply has nothing to report for the brand families
+now.
+
+```bash
+polymation brand fonts          # which file backs each role; exits 3 if unlicensed
+```
+
+**CJK is still uncovered.** Noto Sans JP is OFL too, but at 9.4 MB per face it
+is an install step rather than a vendored one, so Japanese text renders as tofu
+boxes. Installing it fixes that with no code change — and automatically
+invalidates every cached scene, because the font checksum is in the cache key.
+
+### Sizes are frame-relative
+
+A `TextStyle` carries pixel values, but the renderer scales **every** pixel
+quantity — `font_size_px`, `padding_px`, `line_spacing_px` — by the ratio
+between the render profile and the timeline's authoring resolution.
+
+This was a latent M0.2 bug (D-021): offsets scaled but type did not, so a
+timeline authored at 1920x1080 and rendered at 960x540 produced text occupying
+44.8% of frame height where it should have occupied 13.1%. Preview was not the
+faithful stand-in M0.2's documentation claimed. It is now, verified by a test
+asserting equal frame fractions in both profiles.
 
 ---
 
@@ -503,3 +530,112 @@ scripts/benchmark.py [--json results.json] [--keep]
 
 The script exits non-zero unless the output conforms, the decoded frame count
 equals the timeline's, and all markers are detected in both channels.
+
+
+---
+
+## 15. Brand templates (M0.3)
+
+Templates turn *content* into overlays, making every typographic and colour
+decision from the brand and the type scale rather than from numbers at the call
+site. Two title cards built a month apart look the same because neither chose a
+font size.
+
+They emit `Overlay` lists rather than flattened images, so they ride the
+existing compositing, safe-text and caching machinery — a template is not a
+second rendering path.
+
+### The type scale
+
+Eleven roles (`wordmark`, `title`, `subtitle`, `lower_third`,
+`lower_third_sub`, `quote`, `attribution`, `body`, `label`, `caption`,
+`footnote`), each defined as a **fraction of frame height** with a weight and a
+family *role* rather than a family name:
+
+| Family role | Brand family | Used for |
+|---|---|---|
+| `primary` | Space Grotesk | titles, body, lower thirds, captions |
+| `secondary` | IBM Plex Serif | quoted material |
+| `accent` | Silkscreen | small uppercase labels and eyebrows |
+
+The mapping lives in `channels/<id>/brand.yaml`, so rebranding is a
+configuration change. Quotes use the serif deliberately: it is the typographic
+signal that distinguishes quoted material from the channel's own narration.
+
+### The five cards
+
+```python
+from polymation.branding import templates as T
+
+T.title_card(brand, title=..., subtitle=..., eyebrow=..., span=span)
+T.lower_third(brand, primary=..., secondary=..., span=span)
+T.quote_card(brand, quote=..., attribution=..., span=span)
+T.comparison(brand, heading=..., left_label=..., right_label=..., span=span)
+T.end_card(brand, headline=..., note=..., span=span)
+T.caption_style(brand)        # the brand's burned-in caption style
+```
+
+Each returns a `TemplateResult` carrying the overlays, the background colour the
+shot beneath should use, contrast measurements, and **legibility findings**.
+
+Templates are given the timeline's **authoring height**, not the render
+profile's — passing the profile's double-scales, because the renderer scales
+again.
+
+### Stacking is measured, not assumed
+
+Elements are positioned from text measured with the real font, via
+`measure_role`. A fixed gap sized for a one-line title draws the subtitle
+through a two-line one — which is exactly the defect this replaced, and it
+passed every programmatic check until a card was rendered and looked at.
+
+### Legibility is computed
+
+`branding/legibility.py` turns the editorial standard's "legible at phone size"
+into checks:
+
+| Check | Threshold | Severity |
+|---|---|---|
+| Contrast | below 3.0:1 | **error** |
+| Contrast | below 4.5:1 | warning |
+| Size | below 2.2% of frame height | **error** |
+| On screen | below 45 frames (1.5s) | warning |
+| Reading time | less than twice the read time | warning |
+
+WCAG's relative-luminance formula, with thresholds adapted for video — viewed
+at distance, compressed, often on a poor screen. Those numbers are an
+engineering choice, documented as such, not a standards claim.
+
+Contrast is measured against the **blend** when a panel is translucent: a panel
+at 88% does not present its own colour to the text above it. Templates choose
+text per surface with `best_text_colour_for`, so two columns with different
+panels each get a colour that works — a single hardcoded colour cannot serve
+both.
+
+A panel indistinguishable from its background is reported too. An indigo panel
+on an indigo card is invisible, so its labels appear to float and the layout
+that renders is not the layout the template intended.
+
+### Two findings about the provisional palette
+
+Measured, not asserted:
+
+- **amber on cream is 1.75:1** — illegible, so templates will never choose it;
+- **vermilion's best available text is 3.79:1** — below the 4.5:1 target, so
+  any card using a vermilion panel carries a warning.
+
+Both are limits of the provisional palette, not of the code. `polymation brand
+contrast` reports every pair.
+
+### Reviewing the brand
+
+```bash
+polymation brand fonts                            # typography resolution
+polymation brand contrast                         # every palette pair
+polymation brand templates --output brand-cards   # build AND render every card
+```
+
+The last one exists because a template layer reporting "7 overlays, 0 errors"
+has not been reviewed. It writes one PNG per card plus a contact sheet, using
+the same overlay rendering a real render uses, so what is reviewed is what
+renders.

@@ -1,16 +1,58 @@
 # Development status
 
-**Last updated:** 2026-11-25
-**Current milestone:** M0.2 — Core Video Composition & Rendering Engine
+**Last updated:** 2026-12-04
+**Current milestone:** M0.3 — Branding and Visual Templates
 **State:** complete and ready for independent human review
-**Next authorized action:** human review of M0.2. **M0.3 is not authorized.**
+**Next authorized action:** human review of M0.3. **M0.4 is not authorized.**
 
-M0.1's status is preserved below for continuity; its gaps are marked where M0.2
-closed them.
+M0.1's and M0.2's status is preserved below for continuity; their gaps are
+marked where a later milestone closed them.
 
 ---
 
 ## 1. What is implemented
+
+### M0.3 — branding and visual templates
+
+**Typography — the font dependency is resolved.** The three brand families are
+vendored in-package under `src/polymation/branding/fonts/` (7 files, 3 `OFL.txt`
+licences, 632 KiB) under SIL OFL 1.1, which permits redistribution in writing
+(D-020, amending `CLAUDE.md` §6). Every role resolves to a real brand face
+wherever the package is installed — including CI, which has no system fonts.
+`audit_vendored_fonts()` fails if a face is missing or a family lacks its
+licence, so an unlicensed addition fails a test rather than shipping.
+
+**The type scale.** Eleven roles, each a fraction of frame height with a weight
+and a family *role* (`primary`/`secondary`/`accent`) mapped through
+`channels/<id>/brand.yaml`, so rebranding is a configuration change and no
+template passes a pixel size. Quotes use the serif deliberately.
+
+**Five card templates.** Title, lower third, quote, comparison and end card,
+each returning a `TemplateResult` carrying overlays, the background colour, the
+contrast measurements and the legibility findings. They emit `Overlay` lists
+rather than flattened images, so they ride the existing compositing, safe-text
+and caching machinery; `branding` imports `rendering`, never the reverse.
+Stacking is computed from text **measured with the real font**, so a title that
+wraps to two lines moves what sits beneath it.
+
+**Legibility and safe area, computed.** WCAG 2.1 relative luminance with
+thresholds adapted for video: contrast floor 3.0:1 (error) and target 4.5:1
+(warning), minimum size 2.2% of frame height, minimum 45 frames on screen, and a
+reading-time check. Contrast is measured against the *blend* under a translucent
+panel, and text colour is chosen per surface. A panel indistinguishable from its
+background is reported too.
+
+**Caption styling** derived from the brand, on a 72%-opacity panel, clearing both
+the contrast target and the size floor; the lower third clears the caption band.
+
+**CLI.** `brand fonts`, `brand contrast`, `brand templates --output DIR`. The
+last renders every card plus a contact sheet through the real overlay path, so
+the brand can be judged by eye rather than from a count of overlays.
+
+**One engine fix.** `scale_style` scales a style's font size, padding and line
+spacing with the profile, as offsets already did. This closes a latent M0.2
+defect (D-021): the same overlay was 13.1% of frame height at final and 44.8% at
+preview, so preview was not the faithful stand-in M0.2's documentation implied.
 
 ### M0.2 — composition engine
 
@@ -83,12 +125,18 @@ warnings and structural from render readiness; the 15-second demonstration.
 
 | Check | Result |
 |---|---|
-| Tests | **650 passed, 0 failed, 0 errors, 0 skipped** — 144.5 s |
-| Real-FFmpeg integration tests | **41 executed**, none skipped |
+| Tests | **719 passed, 0 failed, 0 errors, 0 skipped** — 143.8 s |
+| New in M0.3 | **69 tests** in `tests/test_branding.py` |
+| Real-FFmpeg integration tests | **48 executed**, none skipped |
 | Lint | `ruff check .` → All checks passed |
-| Format | `ruff format --check .` → 74 files already formatted |
+| Format | `ruff format --check .` → 81 files already formatted |
 | Diagnostics | `polymation doctor` → exit 0 |
 | Lockfile | `uv sync --frozen` verified |
+
+Both tiers report the same 719 passed, 0 skipped (host 143.8 s, pinned 195.8 s). The pinned tier is what
+confirms the point of vendoring: inside the container, with no system fonts at
+all, every brand face resolves to `/work/src/polymation/branding/fonts/…` and
+the "NOT the brand font" warning is gone.
 
 ### Reference fixture, final profile
 
@@ -119,31 +167,73 @@ loudness         -16.0 LUFS integrated, -7.1 dBTP true peak, 3.4 LU range
 Nine markers at 0.2, 26.2, 42.0, 58.2, 75.0, 92.2, 122.2, 138.0 and 154.2 s.
 **9/9 visual detected, 9/9 audio detected, 0 discrepancies.**
 
-Per-criterion evidence: [`ACCEPTANCE_CRITERIA_M02.md`](ACCEPTANCE_CRITERIA_M02.md)
+### Branding layer
+
+```
+$ polymation brand fonts
+  Space Grotesk bold/medium/regular -> SpaceGrotesk-*.otf  (vendored)
+  IBM Plex Serif regular            -> IBMPlexSerif-Regular.otf (vendored)
+  Silkscreen bold                   -> Silkscreen-Bold.ttf (vendored)
+  Every role resolves to a real brand face.
+
+$ polymation brand templates --output build/brand-cards-m03
+  title_card   3 overlay(s)  0 error(s)  0 warning(s)
+  lower_third  3 overlay(s)  0 error(s)  0 warning(s)
+  quote_card   3 overlay(s)  0 error(s)  1 warning(s)
+  comparison   7 overlay(s)  0 error(s)  2 warning(s)
+  end_card     4 overlay(s)  0 error(s)  0 warning(s)
+  Rendered 6 card(s)  (5 cards at 1920x1080 + a 1920x1620 contact sheet)
+```
+
+The three warnings are measurements of the *provisional* palette and the sample
+copy, not defects: vermilion's best available text is 3.79:1 (4.46:1 after
+blending), below the 4.5:1 target, and the sample quote is slightly too long to
+read twice in its span. `polymation brand contrast` also measures amber on cream
+at **1.75:1** — illegible, so no template will choose it. Nothing auto-corrects
+a brand colour.
+
+Per-criterion evidence: [`ACCEPTANCE_CRITERIA_M03.md`](ACCEPTANCE_CRITERIA_M03.md)
+(15 PASS, 2 PARTIAL), [`ACCEPTANCE_CRITERIA_M02.md`](ACCEPTANCE_CRITERIA_M02.md)
 (34 PASS, 1 PARTIAL) and [`ACCEPTANCE_CRITERIA.md`](ACCEPTANCE_CRITERIA.md) for
 M0.1.
 
 ## 3. Pending requirements
 
-Nothing required by M0.2 is outstanding. Everything below is **out of scope** and
+Nothing required by M0.3 is outstanding. Everything below is **out of scope** and
 listed so the boundary is unambiguous.
 
 Automated topic research · LLM integration · script generation · AI narration
 and text-to-speech · AI image generation · AI-generated motion video ·
 automatic stock media acquisition · real anime episode acquisition · automatic
-speech transcription · final Polymation branding · final thumbnail templates ·
-shorts rendering · publishing · YouTube API · analytics · web interfaces ·
+speech transcription · the owner's final palette and wordmark · thumbnail
+templates · animated motion graphics · shorts rendering · publishing · YouTube API · analytics · web interfaces ·
 distributed rendering · database infrastructure.
 
 None is stubbed or faked. Where a data contract exists that a later milestone
 will use (`FactualClaim`, `AudioRole.NARRATION`, `RightsRecord.ai_generated`,
-`ApprovalStage.PUBLICATION`), it was required by M0.1 or M0.2 in its own right
+`ApprovalStage.PUBLICATION`), it was required by M0.1, M0.2 or M0.3 in its own right
 and nothing sits behind it.
 
 ## 4. Known gaps and defects
 
 **No known defects.** No test fails and no command misbehaves. Everything below
 is a real limitation of what was delivered, not deferred polish.
+
+### Closed since M0.2
+
+- **M-12 (brand values and fonts provisional) — PARTLY CLOSED.** The **font**
+  half is resolved: the brand families are vendored and every role resolves to a
+  real face, so a render may honestly claim brand typography (D-020). The
+  **palette and wordmark** half stands: those are owner decisions that have not
+  been made, `channels/polymation/` is still flagged `provisional: true`, and the
+  tooling still says so. Restated below as M-16 so the remaining half is not
+  mistaken for closed.
+- **A latent M0.2 typography defect — FIXED, and it was a real bug.** Overlay
+  offsets scaled between profiles but font sizes, padding and line spacing did
+  not, so the same overlay occupied 13.1% of frame height at final and 44.8% at
+  preview. Preview was not the faithful stand-in M0.2's documentation implied.
+  Fixed by `scale_style` (D-021), verified at 13.1% in both profiles, pinned by a
+  test that renders every card at both and compares frame fractions.
 
 ### Closed since M0.1
 
@@ -178,13 +268,47 @@ applying motion to a video asset is a validation error.
 **M-4 — No vertical shorts rendering.** Out of scope. The `short` format remains
 a valid manifest value with nothing that renders it.
 
-**M-5 — No CJK glyph coverage.** Text is rendered to pixels by Pillow, which is
-what makes arbitrary text safe (D-016) — but no font installed on this host
-covers CJK, so Japanese text renders as tofu boxes. **This is a real limitation
-for a channel about Japanese media.** Safety is unaffected. Installing a CJK
-font (for example Noto Sans JP) fixes it with no code change, and automatically
-invalidates every cached scene because the font checksum is part of the cache
-key. Acquiring a licensed font is an owner decision, as with the brand fonts.
+**M-5 — No CJK glyph coverage.** Still open after M0.3. The vendored brand faces
+cover Latin-1, Greek and Cyrillic; **none covers CJK**, so Japanese text renders
+as tofu boxes. **This is a real limitation for a channel about Japanese media.**
+Safety is unaffected — text is pixels either way (D-016).
+
+Noto Sans JP is OFL-licensed and would qualify under D-020's exception, but at
+9.4 MB per face it was kept as an install step rather than vendored, per the
+owner's approved font decision. Dropping it into
+`src/polymation/branding/fonts/` and naming it in `VENDORED_FACES` fixes the gap
+with no code change, and automatically invalidates every cached scene because the
+font checksum is part of the cache key.
+
+### Template boundaries
+
+**M-16 — The palette and wordmark are still provisional.** M0.3 resolved the
+typography, not the brand. `channels/polymation/` remains flagged
+`provisional: true`; the wordmark is set type, not artwork. Two measured findings
+the owner needs to see: **amber on cream is 1.75:1** (illegible, so no template
+will ever choose it) and **vermilion's best available text is 3.79:1** — below
+the 4.5:1 target, so any card on a vermilion panel carries a warning. These are
+limits of the provisional palette, not of the code, and nothing auto-corrects a
+brand colour.
+
+**M-17 — Cards are static.** A card holds still for its span. No motion
+graphics, typewriter reveals or animated lower thirds are modelled; the overlay
+primitives support a fade in and out, and that is all.
+
+**M-18 — No thumbnail template.** The five cards are in-video. A thumbnail has
+different constraints (one still frame, read at 320 px wide, competing in a
+grid) and is not covered.
+
+**M-19 — Legibility thresholds are an engineering choice.** The contrast floor
+(3.0:1), target (4.5:1), size floor (2.2% of frame height) and reading rate (15
+characters per second) adapt WCAG 2.1's formula for video — viewed at distance,
+compressed, often on a poor screen. The *formula* is the standard's; the
+*numbers* are ours, documented as such. No standards-compliance claim is made.
+
+**M-20 — Legibility is checked, not guaranteed.** The checks catch what can be
+computed from colour, size and duration. They cannot tell whether text sits over
+a busy region of a photograph, because the check runs on the template's declared
+background, not on the composited frame. Reviewing the render is still required.
 
 ### Operational limits
 
@@ -209,10 +333,11 @@ than one without.
 this process's maximum RSS, which **excludes the FFmpeg child processes** that
 do the encoding. Treat the figure as a floor, not the true peak.
 
-**M-10 — No green CI run.** The workflow is configured and extended for M0.2,
-and the new cache gate's logic was verified locally in both directions, but the
-M0.2 steps have never executed remotely. Nothing in this repository claims CI
-passes.
+**M-10 — No green CI run.** The workflow is configured and extended again for
+M0.3 (31 steps), and the new font-fallback gate's logic was verified locally in
+all three directions — all resolved → exit 0, a planted fallback → exit 1, a
+failing audit → exit 1 — but neither the M0.2 nor the M0.3 steps have ever
+executed remotely. Nothing in this repository claims CI passes.
 
 ### Carried forward from M0.1
 
@@ -222,9 +347,8 @@ hand-editing `rights.json` and `approvals.json`. Left as a gap rather than
 filled with a convenient auto-approve path. Still the likeliest first
 owner-requested addition.
 
-**M-12 — Brand values and fonts are provisional.** `channels/polymation/` is
-flagged `provisional: true`, and overlay text uses a substitute typeface which
-the tooling reports. Final typography is M0.3.
+**M-12 — Brand values and fonts are provisional. — SUPERSEDED by M-16.** The
+font half is closed; the palette and wordmark half is not.
 
 **M-13 — No cross-project index.** `polymation list` reads every manifest from
 disk. Fine at this scale.
@@ -246,7 +370,7 @@ would reject (D-015).
 | uv | **Resolved in M0.1** — 0.13.10 via pipx, user-local |
 | Docker | Available, daemon reachable; used for the pinned-Python tier only |
 | No CJK font installed | **Documented, not resolved** (M-5) |
-| Brand fonts not installed | **Documented**, reported at runtime (M-12) |
+| Brand fonts not installed | **Resolved in M0.3** — vendored in-package, no host install needed (D-020) |
 | `/usr/bin/time` absent | Benchmarks use `resource.getrusage` instead |
 | No green CI run | **Documented** (M-10) |
 
@@ -272,9 +396,10 @@ uv sync --frozen --extra dev
 
 ## 6. Financial usage
 
-**$0.00.** No paid API, no credential, no metered service. M0.2 added **no new
-runtime dependency**: the same 21 free open-source packages as M0.1, all pinned
-in `uv.lock`.
+**$0.00.** No paid API, no credential, no metered service. M0.3 added **no new
+runtime dependency** either: the same 21 free open-source packages as M0.1, all
+pinned in `uv.lock`. The three vendored typefaces are free and OFL-licensed, and
+being committed they are never downloaded at build or run time.
 
 No runtime network access exists anywhere in `src/` — nothing imports `urllib`,
 `requests`, `httpx` or `socket`, except `socket.gethostname()` in the lock file,
@@ -284,23 +409,28 @@ which makes no connection. The test suite requires no network.
 
 ## 7. Next authorized action
 
-**Human review of M0.2.** The owner's attention is most useful on:
+**Human review of M0.3.** The owner's attention is most useful on:
 
-1. **The reference fixture as a visual artefact.** It is technically correct —
-   frame-exact, conforming, synchronised — but whether the composition *reads*
-   well is an editorial judgement no test can make. Technical tests passing is
-   not visual or editorial approval.
-2. **CJK glyph coverage (M-5).** A channel about Japanese media that cannot
-   render Japanese text is a real problem. Installing a licensed CJK font is an
-   owner decision, and it interacts with the M0.3 typography decision.
-3. **Cross-scene transitions (M-1).** Deferred on cache-isolation grounds. If
-   scene-to-scene crossfades matter editorially, that changes the caching design
-   and should be decided before M0.3 builds templates on top.
-4. **Approval records (M-11).** Still hand-edited. Worth deciding whether M0.3
-   should add the command, since M0.4's pilot will need it.
-5. **Whether to obtain a green CI run (M-10)** by pushing the M0.2 work to the
-   configured remote.
+1. **The five rendered cards as visual artefacts.** Run
+   `polymation brand templates --output brand-cards` and look at them. Every
+   programmatic check passes, and two layout defects in this milestone were
+   found *only* by rendering a card and looking at it. Checks passing is not
+   visual approval.
+2. **The palette (M-16).** Amber on cream is illegible at 1.75:1 and vermilion
+   cannot carry text that clears the 4.5:1 target. These constrain the templates
+   today. Adjusting the palette is an owner decision; the code will not do it.
+3. **The wordmark.** It is currently set type in Space Grotesk, not artwork. If
+   the channel needs a drawn mark, that is a creative decision and a commission,
+   not a code change.
+4. **CJK glyph coverage (M-5).** Still the most consequential gap: a channel
+   about Japanese media that cannot render Japanese text. Noto Sans JP qualifies
+   under D-020 — the remaining question is whether to vendor 9.4 MB or keep it an
+   install step.
+5. **Approval records (M-11).** Still hand-edited, and M0.4's pilot will need
+   them. Worth deciding before M0.4 begins rather than during it.
+6. **Whether to obtain a green CI run (M-10)** by pushing the M0.2 and M0.3 work
+   to the configured remote. The branding steps have never run remotely.
 
-**M0.3 must not be started until that review is complete and authorization is
-given.** No final branding decisions have been made, and no Polymation episode
-has been produced or published.
+**M0.4 must not be started until that review is complete and authorization is
+given.** The palette and wordmark remain provisional, no Polymation episode has
+been produced, and nothing has been published.
