@@ -1,7 +1,7 @@
 # Composition reference
 
 How to author a timeline, what the engine can and cannot do, and how rendering,
-caching and recovery behave. Current as of M0.3.1.
+caching and recovery behave. Current as of M0.3.2.
 
 Companion documents: [`ARCHITECTURE.md`](ARCHITECTURE.md) for structure,
 [`DECISIONS.md`](DECISIONS.md) for why each choice was made,
@@ -641,16 +641,38 @@ A panel indistinguishable from its background is reported too. An indigo panel
 on an indigo card is invisible, so its labels appear to float and the layout
 that renders is not the layout the template intended.
 
-### Two findings about the provisional palette
+### Colours are data, and roles are the vocabulary
 
-Measured, not asserted:
+The palette is a **named mapping** and templates ask for one of seven semantic
+roles — two surfaces, two text roles, three accents — mapped in
+`channels/<id>/brand.yaml` (D-025). No module under `src/` names a brand colour,
+which is what makes a second brand, or a customer's, possible at all.
 
-- **amber on cream is 1.75:1** — illegible, so templates will never choose it;
-- **vermilion's best available text is 3.79:1** — below the 4.5:1 target, so
-  any card using a vermilion panel carries a warning.
+Which colours may carry text and which are decoration is **derived by
+measurement**, not declared: a colour is text-bearing if something in the
+palette reaches the 4.5:1 target against it. On the approved palette every
+colour qualifies; on the superseded one the derivation independently reproduces
+the hand-written conclusion that vermilion could not carry text.
 
-Both are limits of the provisional palette, not of the code. `polymation brand
-contrast` reports every pair.
+`polymation brand contrast` reports every pair.
+
+### Text over imagery
+
+Two primitives, with different guarantees (D-026):
+
+- A **scrim** is a full-frame panel with an eased alpha ramp. It protects text
+  anchored low and leaves the top of the subject clean. Full-frame and
+  centre-anchored, because an overlay anchors inside the *safe area* and a
+  bottom-anchored scrim leaves a bright unprotected band at the frame edge.
+- A **veil** is a flat full-frame dim, for text that is centred — a bottom-up
+  gradient protects the bottom of the frame, and centred text is not there.
+
+The veil carries a floor the scrim cannot.
+`guaranteed_contrast_over_veil` computes contrast against the *brightest image
+possible*, so every darker image beats it: at 0.68 opacity over this brand's
+surface, white text is guaranteed **6.4:1 against any imagery whatsoever**.
+Prefer anchoring text low with a gradient where the content allows — it leaves
+more of the image visible — and veil when the composition needs centred type.
 
 ### Reviewing the brand
 

@@ -9,7 +9,7 @@ Polymation Studio is the production *engine* — a reusable local toolchain for
 research, scripting, media management, rights tracking, rendering and (much
 later) packaging. It is not a content bot, and it does not publish anything.
 
-**Current milestone: M0.3 — Branding and Visual Templates.**
+**Current milestone: M0.3.2 — Approved Brand & Entertainment-First Presentation.**
 
 M0.1 delivered the foundation: project scaffolding, versioned data contracts,
 media import with provenance, validation, and a narrow FFmpeg demonstration.
@@ -21,12 +21,20 @@ profiles, and content-addressed per-scene caching so editing one scene
 re-renders one scene.
 
 M0.3 adds the visual language above it: five typeface families vendored so they
-resolve everywhere — **Japanese included** — a type scale defined in fractions
-of frame height, eight templates built from brand configuration, semantic colour
-roles, and legibility, safe-area and collision rules that are computed and
-reported rather than assumed. It ships a 76-second showcase film so the language
-can be judged by eye. The palette and wordmark remain **provisional** owner
-decisions, and the tooling says so.
+resolve everywhere — **Japanese included** — a type scale in fractions of frame
+height, eight templates built from brand configuration, and legibility,
+safe-area and collision rules that are computed rather than assumed.
+
+M0.3.2 implements the **owner-approved brand**: a new palette and tagline, and —
+because a palette swap alone changed nothing the owner objected to —
+imagery-first templates. Colours are now data: the palette is a named mapping
+and templates ask for one of seven semantic roles, so no module names a brand
+colour and a rebrand is a YAML change. Text sits over imagery behind a gradient
+scrim or a flat veil, and a veil's opacity carries a *guaranteed* contrast floor
+over any image at all.
+
+The **wordmark remains provisional** — it is set type standing in for artwork —
+and the tooling says so.
 
 See [`docs/COMPOSITION.md`](docs/COMPOSITION.md) for how to use it,
 [`docs/DEVELOPMENT_STATUS.md`](docs/DEVELOPMENT_STATUS.md) for exactly what is
@@ -162,6 +170,7 @@ polymation brand contrast                         # every palette pair, measured
 polymation brand templates --output brand-cards   # build AND render every card
 polymation brand showcase --recreate              # build the 76s showcase film
 polymation render brand-visual-showcase --final   # ...then render it
+polymation brand specimen [PROJECT_ID]            # creative specimen readiness
 ```
 
 `brand fonts` exits 3 if a declared face is missing or a family lacks its
@@ -212,7 +221,7 @@ polymation demo render      # renders with FFmpeg, verifies with ffprobe
 
 Fifteen seconds, three scenes: a Polymation title card, an original synthetic 4:3
 geometric test pattern pillarboxed into 16:9 without distortion, and a closing
-graphic with a vermilion accent. Audio is a quiet synthesised sine tone.
+graphic with a brand accent edge. Audio is a quiet synthesised sine tone.
 
 Output specification, verified by ffprobe on every render: 1920×1080, 30 fps,
 H.264 video, AAC audio at 48 kHz, MP4 container.
@@ -339,12 +348,16 @@ These are real gaps, not deferred polish. Full detail with rationale in
 
 **Branding**
 
-- **The palette and wordmark are provisional.** M0.3 resolved the typography,
-  not the brand. Two measured limits shape the colour roles: amber on parchment
-  is **1.75:1** (illegible, barred), and vermilion's best available text is
-  **3.79:1**, so vermilion is decoration only — rules, ticks, markers. All
-  three text-bearing surfaces clear 4.5:1. Adjusting the palette is an owner
-  decision; nothing auto-corrects a brand colour.
+- **The wordmark is provisional.** The palette and tagline were approved in
+  M0.3.2; the wordmark is set type standing in for artwork, which is a
+  commission rather than a code change.
+- **No creative specimen exists.** A 30-second specimen needs approved imagery
+  that has not been supplied, and generated fixtures are not a substitute.
+  `polymation brand specimen` reports exactly which inputs are outstanding and
+  exits 3 while any are.
+- **Contrast over imagery is only guaranteed when veiled.** A veil's opacity
+  gives a floor that holds over any image; a gradient scrim protects where the
+  text sits but promises nothing about the pixels under it.
 - **Cards are static.** No motion graphics, typewriter reveals or animated lower
   thirds. A card holds still for its span.
 - **No thumbnail template.** The five cards are in-video; a thumbnail has
@@ -398,6 +411,7 @@ These are real gaps, not deferred polish. Full detail with rationale in
 | [`docs/ACCEPTANCE_CRITERIA_M02.md`](docs/ACCEPTANCE_CRITERIA_M02.md) | M0.2 criteria B01–B35 with evidence |
 | [`docs/ACCEPTANCE_CRITERIA_M03.md`](docs/ACCEPTANCE_CRITERIA_M03.md) | M0.3 criteria C01–C34 with evidence |
 | [`docs/COMMERCIAL_READINESS.md`](docs/COMMERCIAL_READINESS.md) | Architectural review against a future paid service (S0), S0–S7 roadmap |
+| [`docs/ACCEPTANCE_CRITERIA_M032.md`](docs/ACCEPTANCE_CRITERIA_M032.md) | M0.3.2 criteria D01–D15 with evidence |
 | [`docs/DECISIONS.md`](docs/DECISIONS.md) | Architectural decisions, with alternatives and consequences |
 | [`docs/DEVELOPMENT_STATUS.md`](docs/DEVELOPMENT_STATUS.md) | Current status, defects, constraints, next action |
 | [`CLAUDE.md`](CLAUDE.md) | Standing instructions for coding agents on this repository |

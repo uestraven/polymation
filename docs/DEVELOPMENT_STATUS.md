@@ -1,10 +1,11 @@
 # Development status
 
-**Last updated:** 2026-12-04 (after the M0.3.1 corrective assignment)
+**Last updated:** 2026-12-05 (after the M0.3.2 brand redesign)
 **Current milestone:** M0.3 — Branding and Visual Templates
-**State:** technically complete; **human creative review outstanding**
-**Next authorized action:** creative review of the package at `review/m03/`.
-**M0.4 is not authorized.**
+**State:** technically complete; **human creative review outstanding**, and the
+creative specimen **blocked on approved imagery**
+**Next authorized action:** creative review of `review/m032/`, and supplying
+imagery so a specimen can be produced. **M0.4 is not authorized.**
 
 M0.1's and M0.2's status is preserved below for continuity; their gaps are
 marked where a later milestone closed them.
@@ -12,6 +13,47 @@ marked where a later milestone closed them.
 ---
 
 ## 1. What is implemented
+
+### M0.3.2 — the approved brand
+
+**The palette and tagline are approved** (D-025). Five colours plus white:
+arcade purple `#8155F5`, electric cyan `#28DEF4`, anime pink `#FF4F92`, power
+yellow `#FFD447`, midnight black `#14112B`. Tagline: *Games • Anime • Nerd
+Culture*. The previous provisional set is preserved at
+`channels/polymation-classic/`, flagged `deprecated`, and still loads and
+renders so pre-M0.3.2 renders stay reproducible.
+
+**Colours are data.** `ColorPalette` is a named mapping, and templates ask for
+one of seven semantic roles — two surfaces, two text roles, three accents —
+mapped in `channels/<id>/brand.yaml`. **No module under `src/` names a brand
+colour**, which a test enforces by tokenising the source tree. That is what makes
+a customer's own palette possible (`COMMERCIAL_READINESS.md` R2).
+
+Text-bearing versus decorative is **derived by measurement** rather than
+declared. On the approved palette every colour can carry comfortable text
+somewhere; on the superseded one the derivation independently reproduces
+D-024's hand-written conclusion that vermilion could not.
+
+**Imagery-first templates** (D-026). Every template accepts imagery. Two
+primitives put text on it: a **scrim**, a full-frame panel with an eased alpha
+ramp for text anchored low; and a **veil**, a flat dim for centred text. The
+veil carries a guarantee the scrim cannot —
+`guaranteed_contrast_over_veil` computes against the brightest image possible,
+so 0.68 opacity puts white text at **6.4:1 over any imagery whatsoever**.
+
+**Typography rescaled.** Titles went from 0.072 of frame height to 0.112 and
+from medium to bold, tracked tight; supporting roles grew less, so the hierarchy
+is steeper. The same three Latin families and both Japanese faces are reused —
+no new families.
+
+**Editorial standard rewritten** for entertainment first, education through
+entertainment, with the rejected and preferred narration registers quoted side
+by side and an explicit list of what a conversational voice does *not* license.
+
+**Creative specimen readiness** is computed. `branding/specimen.py` declares
+what §10's beats need, checks a project's assets, and reports the gap;
+`polymation brand specimen` exits 3 while anything required is missing. Material
+whose rights nobody has approved does not satisfy a requirement.
 
 ### M0.3 — branding and visual templates
 
@@ -153,15 +195,15 @@ warnings and structural from render readiness; the 15-second demonstration.
 
 | Check | Result |
 |---|---|
-| Tests | **866 passed, 0 failed, 0 errors, 0 skipped** — 178.4 s |
-| New in M0.3 | **216 tests**: 70 branding, 60 Japanese typography, 58 layouts, 28 film |
+| Tests | **909 passed, 0 failed, 0 errors, 0 skipped** — 220.8 s |
+| New in M0.3 | **258 tests**: 70 branding, 60 Japanese typography, 59 layouts, 27 film, 42 redesign |
 | Real-FFmpeg integration tests | **48 executed**, none skipped |
 | Lint | `ruff check .` → All checks passed |
-| Format | `ruff format --check .` → 92 files already formatted |
+| Format | `ruff format --check .` → 95 files already formatted |
 | Diagnostics | `polymation doctor` → exit 0 |
 | Lockfile | `uv sync --frozen` verified |
 
-Both tiers report the same 866 passed, 0 skipped (host 178.4 s, pinned 237.6 s). The pinned tier is what
+Both tiers report the same 909 passed, 0 skipped (host 220.8 s, pinned 303.1 s). The pinned tier is what
 confirms the point of vendoring: inside the container, with no system fonts at
 all, every brand face resolves to `/work/src/polymation/branding/fonts/…` and
 the "NOT the brand font" warning is gone.
@@ -201,26 +243,36 @@ Nine markers at 0.2, 26.2, 42.0, 58.2, 75.0, 92.2, 122.2, 138.0 and 154.2 s.
 $ polymation brand fonts
   Space Grotesk bold/medium/regular -> SpaceGrotesk-*.otf  (vendored)
   IBM Plex Serif regular            -> IBMPlexSerif-Regular.otf (vendored)
-  Silkscreen bold                   -> Silkscreen-Bold.ttf (vendored)
+  Noto Sans JP  bold/medium/regular -> NotoSansJP-*.otf     (vendored)
+  Noto Serif JP regular             -> NotoSerifJP-Regular.otf (vendored)
+  Silkscreen bold                   -> Silkscreen-Bold.ttf  (vendored)
   Every role resolves to a real brand face.
 
-$ polymation brand templates --output build/brand-cards-m03
-  title_card   3 overlay(s)  0 error(s)  0 warning(s)
-  lower_third  3 overlay(s)  0 error(s)  0 warning(s)
-  quote_card   3 overlay(s)  0 error(s)  1 warning(s)
-  comparison   7 overlay(s)  0 error(s)  2 warning(s)
-  end_card     4 overlay(s)  0 error(s)  0 warning(s)
-  Rendered 6 card(s)  (5 cards at 1920x1080 + a 1920x1620 contact sheet)
+$ polymation brand templates
+  title_card            6 overlay(s)  0 error(s)  0 warning(s)
+  archival_showcase     4 overlay(s)  0 error(s)  0 warning(s)
+  comparison            7 overlay(s)  0 error(s)  0 warning(s)
+  historical_timeline  18 overlay(s)  0 error(s)  0 warning(s)
+  annotated_evidence    3 overlay(s)  0 error(s)  0 warning(s)
+  quote_card            3 overlay(s)  0 error(s)  0 warning(s)
+  chapter_marker        4 overlay(s)  0 error(s)  0 warning(s)
+  end_card              4 overlay(s)  0 error(s)  0 warning(s)
+  lower_third           3 overlay(s)  0 error(s)  0 warning(s)
 ```
 
-The three warnings are measurements of the *provisional* palette and the sample
-copy, not defects: vermilion's best available text is 3.79:1 (4.46:1 after
-blending), below the 4.5:1 target, and the sample quote is slightly too long to
-read twice in its span. `polymation brand contrast` also measures amber on cream
-at **1.75:1** — illegible, so no template will choose it. Nothing auto-corrects
-a brand colour.
+**Zero errors and zero warnings**, under the approved palette. The two warnings
+the previous palette carried are gone, and not by relaxing a threshold: amber on
+parchment was illegible at 1.75:1 and vermilion could not carry comfortable text
+against anything, so the templates had to route around both. Every colour in the
+approved palette carries comfortable text somewhere.
 
-Per-criterion evidence: [`ACCEPTANCE_CRITERIA_M03.md`](ACCEPTANCE_CRITERIA_M03.md)
+One constraint remains, reported rather than worked around: **no accent reaches
+4.5:1 on arcade purple**, so a card on the alternate surface differentiates
+supporting text by size rather than colour.
+
+Per-criterion evidence: [`ACCEPTANCE_CRITERIA_M032.md`](ACCEPTANCE_CRITERIA_M032.md)
+(D01–D15: 13 PASS, 1 OUTSTANDING, 1 NOT EXECUTED),
+[`ACCEPTANCE_CRITERIA_M03.md`](ACCEPTANCE_CRITERIA_M03.md)
 (C01–C34: 32 PASS, 1 PARTIAL, 1 NOT EXECUTED), [`ACCEPTANCE_CRITERIA_M02.md`](ACCEPTANCE_CRITERIA_M02.md)
 (34 PASS, 1 PARTIAL) and [`ACCEPTANCE_CRITERIA.md`](ACCEPTANCE_CRITERIA.md) for
 M0.1.
@@ -309,19 +361,25 @@ invalidates itself.
 
 ### Template boundaries
 
-**M-16 — The palette and wordmark are still provisional.** M0.3 resolved the
-typography, not the brand. `channels/polymation/` remains flagged
-`provisional: true`; the wordmark is set type in Space Grotesk Bold, not
-artwork, and a drawn mark is a commission rather than a code change.
+**M-16 — The palette is approved; the wordmark is still provisional. — PARTLY
+CLOSED (M0.3.2).** The owner approved the palette and tagline, so the colour
+half is settled. `channels/polymation/` stays flagged `provisional: true`
+because the **wordmark** is set type in Space Grotesk Bold rather than artwork,
+and a drawn mark is a commission rather than a code change.
 
-The two measured findings are now *handled* rather than merely reported (D-024):
-**amber on parchment is 1.75:1**, barred by role and by measurement, and
-**vermilion's best available text is 3.79:1**, so vermilion is restricted to
-decoration — rules, ticks, markers, annotation highlights. All three
-text-bearing surfaces now clear the 4.5:1 target. The base values are
-untouched; nothing auto-corrects a brand colour. **If the owner wants vermilion
-to carry text, the palette needs a fourth text-bearing colour** — documented
-here for decision, not added.
+The approved palette has no unusable colour: every entry carries comfortable
+text in some pairing, which the previous one could not manage. One constraint
+remains and is a property of the palette rather than a defect — **no accent
+reaches 4.5:1 on arcade purple**, so a card on the alternate surface
+differentiates supporting text by size rather than colour. Reported, not worked
+around.
+
+**M-21 — No creative specimen exists.** A 30-second specimen needs approved
+imagery, and none has been supplied. Generated fixtures are not a substitute and
+are never presented as one: `review/m032/` carries a `.BLOCKED.md` note where
+each specimen video would be. `polymation brand specimen` names the three
+missing inputs and exits 3. This is blocked on a creative input, not on
+engineering.
 
 **M-17 — Cards are static.** A card holds still for its span. No motion
 graphics, typewriter reveals or animated lower thirds are modelled; the overlay
@@ -409,7 +467,7 @@ would reject (D-015).
 | No Korean or Chinese coverage | **Out of scope**, documented (M-5) |
 | Brand fonts not installed | **Resolved in M0.3** — vendored in-package, no host install needed (D-020) |
 | `/usr/bin/time` absent | Benchmarks use `resource.getrusage` instead |
-| Remote CI | **Four runs; three green.** M0.3.1 commits unpushed (M-10, C31) |
+| Remote CI | **Five runs; four green**, latest on the M0.3.1 commit. M0.3.2 steps not yet run remotely |
 
 Development installs performed, all user-local and without sudo, each with the
 owner's explicit approval:
@@ -446,37 +504,32 @@ which makes no connection. The test suite requires no network.
 
 ## 7. Next authorized action
 
-**Human creative review of the package at `review/m03/`.** That is the one
-outstanding acceptance criterion (C34) and it cannot be executed by an agent.
-Everything technical is done and verified; nothing about whether the visual
-language is *good* has been established.
+**Creative review of `review/m032/`, and supplying imagery.** Two things are
+outstanding and only one of them is engineering work.
 
 ```bash
-uv run python scripts/review_package.py   # regenerate, or use review/polymation-m03-review.zip
+uv run python scripts/review_package_m032.py   # regenerate
+cat review/m032/REVIEW.md
 ```
 
-The owner's attention is most useful on, in order:
-
-1. **Watch `showcase-final.mp4` once through.** 76 seconds. It is the only
-   artefact that shows the language behaving as a sequence — whether cards hold
-   long enough to read, whether the rhythm works, whether the Japanese and Latin
-   sit together. Four layout defects in this milestone were found by looking at
-   renders and none by a test.
-2. **The palette (M-16).** Amber on parchment is illegible at 1.75:1 and
-   vermilion cannot carry comfortable text against anything, which is why it is
-   now decoration only. If vermilion must carry text, the palette needs a fourth
-   text-bearing colour. That is a decision, not a bug.
-3. **The wordmark.** Set type, not artwork.
-4. **The sample copy.** Representative, not researched. Every string in the film
-   is a placeholder with a realistic shape.
-5. **Rights granularity (COMMERCIAL_READINESS.md R5).** The schema cannot
+1. **Look at the redesigned templates.** `contact-sheet.png` and `opening.png`
+   are the point. Every PNG's imagery is a generated technical fixture and says
+   so on its face — these show what the templates *compose*, not how the channel
+   will look with real material.
+2. **The palette in use, not in the abstract.** `palette.png` shows every pair
+   measured and which colour fills which role. The role assignment is the thing
+   that decides how the palette actually gets used, and it is a judgement worth
+   checking.
+3. **Supply imagery so a specimen can exist (M-21).** Three required inputs are
+   missing; `polymation brand specimen <project>` names them. Rights must be
+   reviewed and approved by a human before material appears in a specimen.
+4. **The wordmark.** Still set type. A drawn mark is a commission.
+5. **Rights granularity** (`COMMERCIAL_READINESS.md` R5). The schema cannot
    distinguish "may appear in a video we sell" from "may be delivered as a
-   downloadable asset". Worth deciding before any delivery milestone exists,
-   because the correction is a schema change.
+   downloadable asset". Worth deciding before any delivery milestone.
 6. **Approval records (M-11).** Still hand-edited, and M0.4's pilot will need
    them.
-7. **Whether to push M0.3.1** and obtain a CI run for it (M-10, C31).
 
 **M0.4 must not be started until that review is complete and authorization is
-given.** The palette and wordmark remain provisional, no Polymation episode has
-been produced, and nothing has been published.
+given.** The wordmark remains provisional, no Polymation episode has been
+produced, and nothing has been published.

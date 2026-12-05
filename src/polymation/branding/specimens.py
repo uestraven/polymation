@@ -313,7 +313,7 @@ def palette_specimen(brand: ChannelBrand, destination: Path) -> Specimen:
         _draw_label(
             image,
             brand,
-            f"{name}\n{getattr(brand.palette, name)}\n{role}",
+            f"{name}\n{brand.palette.get(name)}\n{role}",
             x=x,
             y=top + swatch + 12,
             size=22,

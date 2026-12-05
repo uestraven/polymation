@@ -13,7 +13,7 @@ Status at a glance:
 |---|---|
 | M0.1 — Foundation and Pilot Workspace | **complete** |
 | M0.2 — Core Video Composition and Rendering | **complete** |
-| M0.3 — Branding and Visual Templates | **complete** (incl. M0.3.1 corrective), awaiting creative review |
+| M0.3 — Branding and Visual Templates | **complete** (incl. M0.3.1 and M0.3.2), awaiting creative review |
 | M0.4 — Pilot Production and Creative Validation | planned |
 | M1–M8 | planned, subject to revision |
 
@@ -75,11 +75,21 @@ profiles. Evidence:
 [`ACCEPTANCE_CRITERIA_M03.md`](ACCEPTANCE_CRITERIA_M03.md) — 32 PASS, 1 PARTIAL,
 1 NOT EXECUTED.
 
-Authorized 2026-12-04; M0.3.1 corrective assignment completed 2026-12-04.
+Authorized 2026-12-04. M0.3.1 corrective assignment completed 2026-12-04.
+M0.3.2 — the owner's approved brand redesign — completed 2026-12-05: new palette
+and tagline, semantic colour roles replacing hardcoded colour names,
+imagery-first templates with scrim and veil primitives, and an
+entertainment-first editorial standard (D-025, D-026). Status and the D01-D15
+matrix: [`ACCEPTANCE_CRITERIA_M032.md`](ACCEPTANCE_CRITERIA_M032.md).
 
-**Not closed.** C34, human creative review, is outstanding by design: the review
-package at `review/m03/` exists so the owner can execute it. The palette and
-wordmark remain provisional. The owner decisions this milestone turns on — the final
+**Not closed.** Human creative review is outstanding by design — C34 in the
+M0.3 matrix, D15 in M0.3.2's. The packages at `review/m03/` and `review/m032/`
+exist so the owner can execute it.
+
+**D14 is also outstanding and blocked**, not deferred: a 30-second creative
+specimen needs approved imagery that has not been supplied, and generated
+fixtures are not a substitute. The palette and tagline are now approved; the
+wordmark is still set type standing in for artwork. The owner decisions this milestone turns on — the final
 palette, wordmark and typefaces — are recorded as they are made; values in
 `channels/polymation/` remain provisional until then, and the tooling continues
 to say so rather than implying brand fidelity.

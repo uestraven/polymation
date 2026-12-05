@@ -1,6 +1,6 @@
 # Architecture
 
-Status: current as of M0.3.1. Everything described here is implemented unless
+Status: current as of M0.3.2. Everything described here is implemented unless
 explicitly marked as a future extension point.
 
 For how to *use* the composition engine — timeline authoring, fit modes, motion,
@@ -95,9 +95,10 @@ become an import cycle.
 | `branding/legibility.py` | Contrast, minimum size, on-screen duration and safe-area computation. |
 | `branding/templates.py` | The five card templates and the caption style, built from brand data. |
 | `branding/showcase.py` | Rendering every card so the brand can be reviewed by eye. |
-| `branding/surfaces.py` | Semantic colour roles over the palette: which colour may carry text, and which is decoration. |
+| `branding/surfaces.py` | Semantic colour roles, read from configuration; text-bearing vs decorative derived by measurement. |
 | `branding/annotations.py` | Annotation marks in source-relative coordinates, mapped through the renderer's own fit geometry. |
 | `branding/specimens.py` | Typography, palette and layout-stress sheets for human review. |
+| `branding/specimen.py` | What a creative specimen needs, and what it is blocked on. |
 | `rendering/glyphs.py` | Script segmentation and exact glyph coverage, parsed from the font's `cmap`. |
 | `rendering/brand_film.py` | The ~76-second brand visual showcase. |
 

@@ -97,9 +97,24 @@ a style question.
 - **Japanese is a declared companion face, not a fallback.** Per family role in
   `channels/<id>/brand.yaml` (D-023). Text is drawn per script run on a shared
   baseline; digits are Latin so years keep the brand's figures.
-- **The accent colour does not carry text.** Vermilion is `DECORATIVE_ONLY`
-  (D-024). Choosing purely by measured contrast put it behind labels twice and
-  in text twice; role and measurement are separate gates and both must pass.
+- **Role and measurement are separate gates, and both must pass.** Choosing
+  purely by measured contrast put a decorative accent behind labels twice and
+  in text twice (D-024). Which colours may carry text is *derived per brand* by
+  measurement since M0.3.2 — never a hardcoded list.
+- **No module under `src/` may name a brand colour or an approved hex value.**
+  Ask for one of the seven roles in `brand.yaml` (D-025). Two tests enforce this
+  by tokenising the source tree, which is what makes a customer's own palette
+  possible at all. Comments and docstrings are exempt.
+- **Protect text over imagery, and know which guarantee you have.** A gradient
+  scrim protects where the text sits and promises nothing about the pixels
+  under it; a veil's opacity gives a floor that holds over *any* image, via
+  `guaranteed_contrast_over_veil` (D-026). A scrim is full-frame and
+  centre-anchored — an overlay anchors inside the safe area, so a
+  bottom-anchored scrim leaves a bright band at the frame edge.
+- **Never present generated fixtures as creative evidence.** They are fine for
+  tests and for showing what a template composes, and must be labelled as such.
+  A creative specimen needs material the owner supplied and a human approved;
+  if it is missing, report which inputs are missing and produce nothing.
 
 ## 3. Code quality
 
@@ -184,7 +199,7 @@ evidence that a stage was approved.
 
 ## 7. Credentials and security
 
-- No milestone through M0.3 requires credentials. Do not add any.
+- No milestone through M0.3.2 requires credentials. Do not add any.
 - Never commit secrets. `.env` is git-ignored; `.env.example` holds only
   placeholders and comments.
 - Never read a credential into a manifest, a log line or an error message.

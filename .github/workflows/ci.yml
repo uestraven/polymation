@@ -316,6 +316,137 @@ jobs:
           if-no-files-found: warn
           retention-days: 14
 
+      # --- M0.3.2 approved brand ----------------------------------------------
+
+      - name: Assert the approved palette and tagline are implemented exactly
+        # A brand that drifts by one hex digit is a different brand, and the
+        # values here were approved by the project owner.
+        run: |
+          uv run python - <<'PY'
+          import sys
+          from pathlib import Path
+
+          from polymation.config.channel import COLOR_ROLES, load_channel_config
+          from polymation.config.paths import Workspace
+
+          APPROVED = {
+              "arcade_purple": "#8155F5",
+              "electric_cyan": "#28DEF4",
+              "anime_pink": "#FF4F92",
+              "power_yellow": "#FFD447",
+              "midnight_black": "#14112B",
+          }
+          TAGLINE = "Games \u2022 Anime \u2022 Nerd Culture"
+
+          brand = load_channel_config(Workspace(root=Path(".")), "polymation").brand
+          failed = False
+
+          for name, value in APPROVED.items():
+              actual = brand.palette.colors.get(name)
+              if actual != value:
+                  print(f"::error::palette {name} is {actual}, approved value is {value}")
+                  failed = True
+          extra = set(brand.palette.names) - set(APPROVED) - {"white"}
+          if extra:
+              print(f"::error::palette has unapproved colour(s): {sorted(extra)}")
+              failed = True
+          if brand.tagline != TAGLINE:
+              print(f"::error::tagline is {brand.tagline!r}, approved is {TAGLINE!r}")
+              failed = True
+          for role in COLOR_ROLES:
+              if role not in brand.color_roles:
+                  print(f"::error::colour role {role} is unfilled")
+                  failed = True
+
+          print(f"palette: {len(brand.palette.names)} colours, {len(COLOR_ROLES)} roles filled")
+          print(f"tagline: {brand.tagline}")
+          sys.exit(1 if failed else 0)
+          PY
+
+      - name: Assert the superseded brand still loads and renders
+        # Kept only so pre-M0.3.2 renders stay reproducible (D-025). If it stops
+        # loading, that guarantee is gone.
+        run: |
+          uv run python - <<'PY'
+          import sys
+          from pathlib import Path
+
+          from polymation.config.channel import COLOR_ROLES, load_channel_config
+          from polymation.config.paths import Workspace
+
+          brand = load_channel_config(Workspace(root=Path(".")), "polymation-classic").brand
+          if not brand.deprecated:
+              print("::error::the classic brand is not flagged deprecated")
+              sys.exit(1)
+          for role in COLOR_ROLES:
+              value = brand.role_hex(role)
+              if not value.startswith("#"):
+                  print(f"::error::classic brand role {role} does not resolve")
+                  sys.exit(1)
+          print(f"classic brand loads: {len(brand.palette.names)} colours, all roles resolve")
+          PY
+
+      - name: Report creative specimen readiness
+        # Expected to exit 3: the specimen needs approved imagery that is not in
+        # the repository, and synthetic fixtures are not a substitute. This step
+        # records *which* inputs are outstanding rather than hiding the gap.
+        continue-on-error: true
+        run: uv run polymation brand specimen --json > specimen-readiness.json
+
+      - name: Assert the specimen is honestly reported as blocked
+        run: |
+          uv run python - <<'PY'
+          import json
+          import sys
+
+          data = json.load(open("specimen-readiness.json"))
+          missing = [item["kind"] for item in data["inputs"] if item["blocking"]]
+          print(f"ready={data['ready']}  blocking={missing}")
+          print(data["summary"])
+
+          if data["ready"]:
+              # Not a failure: it means imagery was supplied. But the specimen
+              # must then actually exist, and producing it is not automated.
+              print("::notice::creative inputs are present; a specimen can now be produced")
+              sys.exit(0)
+          if not missing:
+              print("::error::the specimen is not ready but reports nothing blocking it")
+              sys.exit(1)
+          print("::notice::specimen blocked on creative inputs, as reported")
+          PY
+
+      - name: Assemble the M0.3.2 creative review package
+        run: uv run python scripts/review_package_m032.py
+
+      - name: Assert the specimen videos were not faked
+        # The two specimen videos must be absent while imagery is missing. A file
+        # of the right name, duration and resolution built from gradients would
+        # be worthless as creative evidence and is exactly what the milestone
+        # forbids.
+        run: |
+          for name in specimen-preview specimen-final; do
+            if [ -f "review/m032/$name.mp4" ]; then
+              echo "::error::review/m032/$name.mp4 exists but no approved imagery was supplied"
+              exit 1
+            fi
+            if [ ! -f "review/m032/$name.mp4.BLOCKED.md" ]; then
+              echo "::error::review/m032/$name.mp4.BLOCKED.md is missing"
+              exit 1
+            fi
+          done
+          echo "Both specimen videos are correctly absent, with blocked notes in their place."
+
+      - name: Upload the M0.3.2 creative review package
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: m032-creative-review
+          path: |
+            review/m032/**
+            specimen-readiness.json
+          if-no-files-found: warn
+          retention-days: 14
+
       # --- M0.3 brand visual showcase ----------------------------------------
 
       - name: Build the brand visual showcase
