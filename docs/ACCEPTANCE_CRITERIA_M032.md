@@ -164,7 +164,7 @@ now edits the mapping and asserts the edit took effect before comparing.
 
 | | Host (3.11.4 / FFmpeg 9.1) | Pinned (3.12.16 / FFmpeg 7.1.5) |
 |---|---|---|
-| Tests | **909 passed, 0 skipped** — 220.8 s | **909 passed, 0 skipped** — 303.1 s |
+| Tests | **909 passed, 0 skipped** — 206.8 s | **909 passed, 0 skipped** — 255.3 s |
 
 Lint and format clean across 95 files. 42 tests are new in M0.3.2; the 866 that
 existed before all still pass, several with re-derived geometry because the

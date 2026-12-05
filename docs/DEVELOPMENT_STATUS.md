@@ -195,7 +195,7 @@ warnings and structural from render readiness; the 15-second demonstration.
 
 | Check | Result |
 |---|---|
-| Tests | **909 passed, 0 failed, 0 errors, 0 skipped** — 220.8 s |
+| Tests | **909 passed, 0 failed, 0 errors, 0 skipped** — 206.8 s |
 | New in M0.3 | **258 tests**: 70 branding, 60 Japanese typography, 59 layouts, 27 film, 42 redesign |
 | Real-FFmpeg integration tests | **48 executed**, none skipped |
 | Lint | `ruff check .` → All checks passed |
@@ -203,7 +203,7 @@ warnings and structural from render readiness; the 15-second demonstration.
 | Diagnostics | `polymation doctor` → exit 0 |
 | Lockfile | `uv sync --frozen` verified |
 
-Both tiers report the same 909 passed, 0 skipped (host 220.8 s, pinned 303.1 s). The pinned tier is what
+Both tiers report the same 909 passed, 0 skipped (host 206.8 s, pinned 255.3 s). The pinned tier is what
 confirms the point of vendoring: inside the container, with no system fonts at
 all, every brand face resolves to `/work/src/polymation/branding/fonts/…` and
 the "NOT the brand font" warning is gone.
